@@ -120,15 +120,21 @@ brew services start colima             # ~/Library/LaunchAgents/sh.brew.colima.p
   keeps volumes only if run without `--data`.
 - Published ports are carried out of the VM by an SSH forwarder; `lsof` on the host shows `ssh`
   as the listener.
-- If Colima does not come back after a hard power-off, `colima status` reports it as broken:
-  `colima stop --force`, then `brew services restart colima`. **Pending**: the unclean-restart
-  test.
+- Restarts, **verified** 2026-11-29: after a clean restart and after a hard power-off, Colima and
+  both containers were back within 90 seconds with nobody at the machine. Colima's FAQ says a
+  macOS restart can leave it broken; if `colima status` ever says so: `colima stop --force`, then
+  `brew services restart colima`.
+- Homebrew's path must be in `~/.zshenv`, not only `~/.zprofile`, or one-command SSH
+  (`ssh homeserver 'docker ps'`) cannot find `docker`, `colima` or `tailscale`:
+  `echo 'eval "$(/opt/homebrew/bin/brew shellenv zsh)"' >> ~/.zshenv`.
 
 ## 5. One layout for every service
 
 ```text
 /opt/srv/
-  caddy/        compose.yml, Caddyfile, sites/<service>.caddy   (the only published port)
+  caddy/        compose.yml, Caddyfile
+                sites/<service>.caddy     private door  (:80 in Caddy, 127.0.0.1:8080 on the host)
+                public/<service>.caddy    public door   (:81 in Caddy, 127.0.0.1:8081 on the host)
   <service>/    compose.yml, .env (mode 600)
 ```
 
@@ -138,12 +144,41 @@ Rules:
    `.env`.
 2. A service publishes no ports. It joins the external Docker network `edge`, and Caddy reaches it
    by container name.
-3. Caddy is the only container with a published port, and it is bound to loopback:
-   `127.0.0.1:8080:80`. Never publish a port without the `127.0.0.1:` prefix.
-4. A service is private (reachable only over the tailnet) unless it is deliberately made public.
-   Publishing to the tailnet and to the internet is added by bolt 117. **Pending.**
+3. Caddy is the only container with published ports, both bound to loopback. Never publish a port
+   without the `127.0.0.1:` prefix.
+4. A service is private unless a file for it is deliberately placed in `public/`.
 
-Adding a service:
+Two doors, because Tailscale Funnel publishes a whole port: pointing it at a single Caddy site
+would make every service public.
+
+| Door | Caddy site | Tailscale | Address | Who |
+|---|---|---|---|---|
+| Private | `:80`, imports `sites/*.caddy` | `tailscale serve --bg --https=8443 8080` | `https://homeserver.tail13d739.ts.net:8443` | Tailnet devices |
+| Public | `:81`, imports `public/*.caddy` | `tailscale funnel --bg --https=443 8081` | `https://homeserver.tail13d739.ts.net` | The internet |
+
+TLS ends in `tailscaled` on the host; the hop to Caddy is loopback. `tailscale funnel status`
+shows both. **Verified** 2026-11-29 from the VPS (outside the tailnet): the public door answers
+with a valid certificate and passes a WebSocket upgrade; port 8443 fails the TLS handshake.
+Funnel is a beta feature with unpublished bandwidth limits, listens only on 443, 8443 and 10000,
+and gives this one hostname.
+
+`/opt/srv/caddy/Caddyfile`:
+
+```text
+{
+	auto_https off
+}
+:80 {
+	import sites/*.caddy
+}
+:81 {
+	import public/*.caddy
+}
+```
+
+No access log is configured, and BookSaver's login paths must never be logged.
+
+Adding a private service:
 
 ```bash
 mkdir /opt/srv/<service>                          # compose.yml with: networks: [edge], edge external
@@ -152,8 +187,21 @@ docker compose -f /opt/srv/<service>/compose.yml up -d
 docker compose -f /opt/srv/caddy/compose.yml restart
 ```
 
-`/opt/srv/caddy/Caddyfile` is `auto_https off` and one `:80` site that imports `sites/*.caddy`.
-No access log is configured, and BookSaver's login paths must never be logged.
+## 5a. BookSaver
+
+Not in production here yet (intent 042, bolts 117 to 119). Files: `deploy/home-server/compose.yml`
+to `/opt/srv/booksaver/compose.yml`, `deploy/home-server/booksaver.caddy` to
+`/opt/srv/caddy/public/booksaver.caddy`.
+
+Building an image, from the admin Mac, with no repository credential on the server:
+
+```bash
+git archive <sha> | ssh homeserver 'docker build -t booksaver-agent:<name>-<sha7> -'
+```
+
+This is a full build from `Dockerfile` (about two minutes). Build and suite logs go in
+`~/booksaver-releases/<name>-<sha7>/` on the host. `docker build` prints a deprecation notice for
+the legacy builder; `brew install docker-buildx` adds the current one.
 
 ## 6. Updates
 
@@ -195,6 +243,5 @@ Last full read-back: **pending** (end of bolt 116).
 
 - Seven-day lid-closed soak started 2026-11-29; read `pmset -g log | grep -E "Entering Sleep"` on
   or after 2026-12-06.
-- Clean and unclean restart tests with containers.
 - Power-return test: shut down, unplug, plug in with the lid closed; does it start?
 - Backups and the liveness alert (bolt 118); BookSaver itself (bolts 117 and 119).

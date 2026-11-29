@@ -45,3 +45,43 @@ def test_caddy_routes_websocket_without_access_log_configuration() -> None:
         ("booksaver:8080",),
     }
     assert not any(tokens[0] == "log" for tokens in directives)
+
+
+def test_home_server_caddy_site_routes_like_the_vps_without_access_log() -> None:
+    directives = _directives("deploy/home-server/booksaver.caddy")
+    assert ["@websockify", "path", "/websockify"] in directives
+    assert {tuple(tokens[1:]) for tokens in directives if tokens[0] == "reverse_proxy"} == {
+        ("booksaver:6080",),
+        ("booksaver:8080",),
+    }
+    assert not any(tokens[0] == "log" for tokens in directives)
+
+
+def test_home_server_compose_publishes_no_port() -> None:
+    # Caddy on the `edge` network is the only way to the container; a `ports:` key here
+    # would bypass it.
+    compose = (ROOT / "deploy/home-server/compose.yml").read_text()
+    active = [line.split("#")[0].strip() for line in compose.splitlines()]
+    assert "ports:" not in active
+    assert "external: true" in active
+
+
+def test_home_server_compose_runs_booksaver_like_the_root_compose() -> None:
+    # The home file is a second copy of the service; a variable or limit changed in only one
+    # of them would start BookSaver at home without its model key or with other limits.
+    shared = (
+        "- BOOKSAVER_",
+        "mem_limit:",
+        "memswap_limit:",
+        "shm_size:",
+        "stop_grace_period:",
+        "test:",
+    )
+
+    def service_settings(filename: str) -> set[str]:
+        lines = (ROOT / filename).read_text().split("\n  caddy:")[0].splitlines()
+        return {line.strip() for line in lines if line.strip().startswith(shared)}
+
+    assert service_settings("deploy/home-server/compose.yml") == service_settings(
+        "docker-compose.yml"
+    )
