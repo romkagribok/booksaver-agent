@@ -1,0 +1,48 @@
+---
+id: 003-containers-start-unattended
+unit: 001-home-server-host
+intent: 042-home-server-migration
+status: draft
+priority: must
+created: "2026-11-29T20:17:07Z"
+assigned_bolt: 116-home-server-host
+implemented: false
+---
+
+# Story: US-273 Containers start unattended behind one front door
+
+## User Story
+
+**As** the owner
+**I want** Docker to start by itself and every service to follow one layout behind Caddy
+**So that** adding the next service is routine and nothing is exposed by accident
+
+## Acceptance Criteria
+
+- [ ] **Given** `shutdown -r` with the lid closed, **When** ten minutes have passed with nobody touching the machine, **Then** a test container with `restart: unless-stopped` is healthy.
+- [ ] **Given** Docker Desktop's settings, **When** they are read, **Then** the VM memory limit is 5 GB or less.
+- [ ] **Given** the running containers, **When** `docker ps` is read, **Then** no port is bound to `0.0.0.0` or `::`.
+- [ ] **Given** the runbook, **When** a new service is added by following it, **Then** it needs one directory, one Compose file and one Caddy site block (shown with the test container).
+
+## Technical Notes
+
+Caddy runs as its own Compose project and listens on localhost only; what delivers traffic to it (the tailnet, Funnel) is separate from the apps. Service root is `/opt/<service>` as on the VPS if Docker Desktop file sharing allows it; the plan stage decides.
+
+## Dependencies
+
+### Requires
+- US-271, US-272
+
+### Enables
+- US-274, US-275, US-276
+
+## Edge Cases
+
+| Scenario | Expected Behavior |
+|----------|-------------------|
+| Docker Desktop shows a dialog after an update | It must not block start; if it does, recorded with the fix, and FR-8 covers detection |
+| A Compose file publishes a port without an address | Caught by the `docker ps` check in the runbook |
+
+## Out of Scope
+
+- Orchestrators, a registry, more than one host.
