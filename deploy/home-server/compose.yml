@@ -1,0 +1,37 @@
+# BookSaver on the owner's home server (memory-bank/operations/home-server-runbook.md).
+# Copied to /opt/srv/booksaver/compose.yml. It publishes no port: the shared Caddy in
+# /opt/srv/caddy reaches it by name on the external `edge` network, and Tailscale Funnel in
+# front of Caddy's public site is the only way in from outside.
+services:
+  booksaver:
+    image: booksaver-agent:latest
+    container_name: booksaver
+    restart: unless-stopped
+    init: true # reap zombie chromium processes cleanly on restart
+    environment:
+      - BOOKSAVER_TELEGRAM_BOT_TOKEN=${BOOKSAVER_TELEGRAM_BOT_TOKEN:?set in .env}
+      - BOOKSAVER_LLM_API_KEY=${BOOKSAVER_LLM_API_KEY:-}
+      - BOOKSAVER_SECRET_KEY=${BOOKSAVER_SECRET_KEY:?set in .env}
+      - BOOKSAVER_SMTP_PASSWORD=${BOOKSAVER_SMTP_PASSWORD:-}
+    volumes:
+      - booksaver-data:/data
+      - ./config.toml:/data/config.toml:ro
+    # Same limits, stop grace and health check as docker-compose.yml; see the notes there.
+    mem_limit: 2g
+    memswap_limit: 3g
+    shm_size: 1g
+    stop_grace_period: 200s
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /data/heartbeat && test $$(($$(date +%s) - $$(stat -c %Y /data/heartbeat))) -lt 120"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks: [edge]
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  booksaver-data:

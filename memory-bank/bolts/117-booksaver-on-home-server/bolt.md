@@ -3,15 +3,18 @@ id: 117-booksaver-on-home-server
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: planned
+status: in-progress
 stories:
   - 001-runs-natively-on-arm64
   - 002-login-page-through-funnel
 created: "2026-11-29T20:17:07Z"
-started: null
+started: "2026-11-29T22:48:59Z"
 completed: null
-current_stage: null
-stages_completed: []
+current_stage: implement
+stages_completed:
+  - name: plan
+    completed: "2026-11-29T22:49:40Z"
+    artifact: implementation-plan.md
 requires_bolts: [116-home-server-host]
 enables_bolts: [119-cutover]
 requires_units: []
@@ -46,6 +49,6 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stages
 
-- [ ] **1. Plan**: Pending → implementation-plan.md
-- [ ] **2. Implement**: Pending → implementation-walkthrough.md
+- [x] **1. Plan**: Complete → implementation-plan.md (checkpoint skipped under the standing waiver)
+- [ ] **2. Implement**: In progress → implementation-walkthrough.md
 - [ ] **3. Test**: Pending → test-walkthrough.md

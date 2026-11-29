@@ -1,0 +1,17 @@
+# BookSaver's login page on the home server's public Caddy site. Copied to
+# /opt/srv/caddy/public/booksaver.caddy and imported inside the `:81` site, which Tailscale
+# Funnel publishes. TLS ends in tailscaled on the host.
+# Do not enable access logging: /connect paths and WebSocket queries carry short-lived
+# authentication capabilities.
+@websockify path /websockify
+handle @websockify {
+	reverse_proxy booksaver:6080
+}
+
+handle {
+	reverse_proxy booksaver:8080
+}
+
+header {
+	Strict-Transport-Security "max-age=31536000; includeSubDomains"
+}

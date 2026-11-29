@@ -45,3 +45,22 @@ def test_caddy_routes_websocket_without_access_log_configuration() -> None:
         ("booksaver:8080",),
     }
     assert not any(tokens[0] == "log" for tokens in directives)
+
+
+def test_home_server_caddy_site_routes_like_the_vps_without_access_log() -> None:
+    directives = _directives("deploy/home-server/booksaver.caddy")
+    assert ["@websockify", "path", "/websockify"] in directives
+    assert {tuple(tokens[1:]) for tokens in directives if tokens[0] == "reverse_proxy"} == {
+        ("booksaver:6080",),
+        ("booksaver:8080",),
+    }
+    assert not any(tokens[0] == "log" for tokens in directives)
+
+
+def test_home_server_compose_publishes_no_port() -> None:
+    # Caddy on the `edge` network is the only way to the container; a `ports:` key here
+    # would bypass it.
+    compose = (ROOT / "deploy/home-server/compose.yml").read_text()
+    active = [line.split("#")[0].strip() for line in compose.splitlines()]
+    assert "ports:" not in active
+    assert "external: true" in active
