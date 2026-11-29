@@ -20,13 +20,13 @@ implemented: false
 ## Acceptance Criteria
 
 - [ ] **Given** `shutdown -r` with the lid closed, **When** ten minutes have passed with nobody touching the machine, **Then** a test container with `restart: unless-stopped` is healthy.
-- [ ] **Given** Docker Desktop's settings, **When** they are read, **Then** the VM memory limit is 5 GB or less.
+- [ ] **Given** `colima list` and Colima's config file, **When** they are read, **Then** the VM memory limit is 5 GB or less and the only host mount is the services directory, read-only.
 - [ ] **Given** the running containers, **When** `docker ps` is read, **Then** no port is bound to `0.0.0.0` or `::`.
 - [ ] **Given** the runbook, **When** a new service is added by following it, **Then** it needs one directory, one Compose file and one Caddy site block (shown with the test container).
 
 ## Technical Notes
 
-Caddy runs as its own Compose project and listens on localhost only; what delivers traffic to it (the tailnet, Funnel) is separate from the apps. Service root is `/opt/<service>` as on the VPS if Docker Desktop file sharing allows it; the plan stage decides.
+Caddy runs as its own Compose project and listens on localhost only; what delivers traffic to it (the tailnet, Funnel) is separate from the apps. Runtime is Colima (amendment of 2026-11-29) with the `vz` VM type. Service root is `/opt/srv/<service>`: Colima mounts the whole home directory writable by default, so the mount list is replaced with `/opt/srv` read-only and the VM never sees the account's SSH keys or other files. Data lives in named volumes inside the VM.
 
 ## Dependencies
 
@@ -40,7 +40,7 @@ Caddy runs as its own Compose project and listens on localhost only; what delive
 
 | Scenario | Expected Behavior |
 |----------|-------------------|
-| Docker Desktop shows a dialog after an update | It must not block start; if it does, recorded with the fix, and FR-8 covers detection |
+| Colima is left "Broken" by an unclean restart | `colima stop --force` then start; recorded in the runbook, and FR-8 covers detection |
 | A Compose file publishes a port without an address | Caught by the `docker ps` check in the runbook |
 
 ## Out of Scope

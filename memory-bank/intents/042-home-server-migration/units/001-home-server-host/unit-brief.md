@@ -1,12 +1,12 @@
 ---
 unit: 001-home-server-host
 intent: 042-home-server-migration
-phase: inception
-status: stories-defined
+phase: construction
+status: in-progress
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:17:07Z"
+updated: "2026-11-29T21:58:49Z"
 ---
 
 # Unit Brief: Home server host
@@ -20,7 +20,7 @@ Turn the MacBook into a host that stays up with the lid closed, recovers by itse
 ### In Scope
 - Power, restart, login, screen lock and SSH settings; the accessory setting for the lock screen.
 - Tailscale as a system daemon; router check (no port forward, UPnP off); isolation if the router allows.
-- Docker Desktop start at login and its memory cap; the service directory layout; Caddy as the front door, bound to localhost.
+- Colima start at login, its memory cap and its single read-only mount; the service directory layout; Caddy as the front door, bound to localhost.
 - `memory-bank/operations/home-server-runbook.md`, started here.
 
 ### Out of Scope

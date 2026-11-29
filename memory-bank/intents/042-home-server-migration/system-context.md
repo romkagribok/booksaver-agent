@@ -3,7 +3,7 @@ intent: 042-home-server-migration
 phase: inception
 status: context-defined
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:17:07Z"
+updated: "2026-11-29T21:58:49Z"
 ---
 
 # Move BookSaver production to the owner's home server - System Context
@@ -52,7 +52,7 @@ Router: no port forward, UPnP off. Nothing listens on the home public address.
 
 ## High-Level Constraints
 
-- macOS on Apple Silicon: containers in Docker Desktop's VM, ARM64 image, automatic login.
+- macOS on Apple Silicon: containers in Colima's VM, ARM64 image, automatic login.
 - One Telegram poller per bot token; one browser at a time (ADR-021).
 
 ## Key NFR Goals

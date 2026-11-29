@@ -58,7 +58,10 @@ runbook.
 | 2026-11-18 | macOS stays on the machine | Apple Silicon | Owner: "Mac is not intel so we can only do macOS" |
 | 2026-11-29 | Tailscale for admin access, Caddy as the single front door | No open port at the house | Owner: "the setup with tailscale and caddy seems reasonable" |
 | 2026-11-29 | Docker Desktop as the container runtime | The owner already uses it | Owner: "i do it all the time, docker desktop etc." |
-| 2026-11-29 | FileVault off, automatic login on | Docker Desktop needs a logged-in session; a locked disk would stop every unattended restart | Owner declined FileVault at setup after the trade-off was explained |
+| 2026-11-29 | Colima replaces Docker Desktop as the container runtime, before anything was installed | Command line only: installed and updated with Homebrew, no graphical first run, one config file | Owner: "we decided to go with colima instead of docker desktop to stay in the cli realm and i think it would be cleaner" |
+| 2026-11-29 | Services live in `/opt/srv/<service>`; Colima mounts only that directory, read-only | Colima's default mounts the home directory writable into the VM | Engineering |
+| 2026-11-29 | Requirements amended through the inception agent; clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4 | Owner standing waiver |
+| 2026-11-29 | FileVault off, automatic login on | The container runtime needs a logged-in session; a locked disk would stop every unattended restart | Owner declined FileVault at setup after the trade-off was explained |
 | 2026-11-29 | Tailscale Funnel for the login page, not a proxy that decrypts at its edge | The streamed login carries what users type; TLS should end on the home server | Engineering; fallbacks listed in the requirements |
 | 2026-11-29 | Car-rental checks are not in this intent | Issue #1 is its own feature; this intent only provides the home egress and reruns the probe | Engineering |
 | 2026-11-29 | No fixed LAN address on the router | The `.local` name and the tailnet name already find the server | Engineering |
@@ -70,7 +73,8 @@ runbook.
 
 | Date | Change | Reason | Impact |
 |------|--------|--------|--------|
-| 2026-11-29 | A Linux install on the MacBook was dropped | Apple Silicon | Containers run in Docker Desktop's VM; the image is rebuilt for ARM64 (FR-5) |
+| 2026-11-29 | A Linux install on the MacBook was dropped | Apple Silicon | Containers run in a Linux VM; the image is rebuilt for ARM64 (FR-5) |
+| 2026-11-29 | Docker Desktop replaced by Colima | Owner's choice before installation | FR-3, constraints, assumptions, US-273 and bolt 116's plan reworded; no unit, story or bolt added or removed |
 
 ## Ready for Construction
 

@@ -3,7 +3,7 @@ intent: 042-home-server-migration
 phase: inception
 status: units-decomposed
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:17:07Z"
+updated: "2026-11-29T21:58:49Z"
 ---
 
 # Move BookSaver production to the owner's home server - Unit Decomposition
@@ -13,7 +13,7 @@ updated: "2026-11-29T20:17:07Z"
 ### Unit 1: 001-home-server-host
 
 **Description**: The host itself: closed-lid power settings, unattended restart, key-only SSH,
-Tailscale for admin access, Docker Desktop starting unattended, the per-service layout with Caddy
+Tailscale for admin access, Colima starting unattended, the per-service layout with Caddy
 as the front door, and the runbook (FR-1, FR-2, FR-3, FR-4, FR-11).
 
 **Stories**: US-271, US-272, US-273. **Bolt**: `116-home-server-host`.
