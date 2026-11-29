@@ -1,0 +1,53 @@
+---
+id: 116-home-server-host
+unit: 001-home-server-host
+intent: 042-home-server-migration
+type: simple-construction-bolt
+status: planned
+stories:
+  - 001-stays-up-and-recovers
+  - 002-private-admin-access
+  - 003-containers-start-unattended
+created: "2026-11-29T20:17:07Z"
+started: null
+completed: null
+current_stage: null
+stages_completed: []
+requires_bolts: []
+enables_bolts: [117-booksaver-on-home-server, 118-backup-and-liveness]
+requires_units: []
+blocks: false
+complexity:
+  avg_complexity: 2
+  avg_uncertainty: 2
+  max_dependencies: 3
+  testing_scope: 3
+---
+
+# Bolt: 116-home-server-host
+
+## Overview
+
+Harden the MacBook as a host, give the owner private access over Tailscale, and start containers unattended behind Caddy.
+
+## Objective
+
+After this bolt the host stays up lid-closed, recovers from a restart by itself, has no open port, runs a test container behind Caddy, and is described by the home-server runbook.
+Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.md point 4).
+
+## Stories Included
+
+- [ ] US-271: The server stays up with the lid closed and recovers by itself (001-stays-up-and-recovers; Must)
+- [ ] US-272: The owner administers the server from anywhere without an open port (002-private-admin-access; Must)
+- [ ] US-273: Containers start unattended behind one front door (003-containers-start-unattended; Must)
+
+## Bolt Type
+
+**Type**: simple-construction-bolt
+**Definition**: `.specsmd/aidlc/templates/construction/bolt-types/simple-construction-bolt.md`
+
+## Stages
+
+- [ ] **1. Plan**: Pending → implementation-plan.md
+- [ ] **2. Implement**: Pending → implementation-walkthrough.md
+- [ ] **3. Test**: Pending → test-walkthrough.md

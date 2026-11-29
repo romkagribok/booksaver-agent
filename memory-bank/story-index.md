@@ -956,3 +956,36 @@ One-week silent desktop price trial (GitHub issue #7).
 | `US-268` | A desktop profile reads a Booking.com price | Trial | Complete | `001-desktop-price-trial/stories/001-desktop-profile-reads-prices.md` |
 | `US-269` | Trial users get a silent desktop reading after each scheduled slot | Trial | Complete | `001-desktop-price-trial/stories/002-silent-desktop-readings.md` |
 | `US-270` | The desktop price trial is removed | Trial | Complete | `001-desktop-price-trial/stories/003-retire-the-trial.md` |
+
+## 042-home-server-migration
+
+Move BookSaver production from the VPS to the owner's home server.
+
+### 001-home-server-host
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-271` | The server stays up with the lid closed and recovers by itself | Home server | Planned | `001-home-server-host/stories/001-stays-up-and-recovers.md` |
+| `US-272` | The owner administers the server from anywhere without an open port | Home server | Planned | `001-home-server-host/stories/002-private-admin-access.md` |
+| `US-273` | Containers start unattended behind one front door | Home server | Planned | `001-home-server-host/stories/003-containers-start-unattended.md` |
+
+### 002-booksaver-on-home-server
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-274` | BookSaver runs natively on ARM64 | Home server | Planned | `002-booksaver-on-home-server/stories/001-runs-natively-on-arm64.md` |
+| `US-275` | Users reach the login page through Funnel and Caddy | Home server | Planned | `002-booksaver-on-home-server/stories/002-login-page-through-funnel.md` |
+
+### 003-backup-and-liveness
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-276` | A lost or dead laptop loses at most a day of data | Home server | Planned | `003-backup-and-liveness/stories/001-encrypted-off-site-backup.md` |
+| `US-277` | The owner is alerted when the server goes dark | Home server | Planned | `003-backup-and-liveness/stories/002-alert-when-dark.md` |
+
+### 004-cutover
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-278` | BookSaver is rehearsed at home on a copy of production | Home server | Planned | `004-cutover/stories/001-rehearsal-on-a-copy.md` |
+| `US-279` | Production moves home with the VPS held as rollback | Home server | Planned | `004-cutover/stories/002-cutover-with-rollback.md` |

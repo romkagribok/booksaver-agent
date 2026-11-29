@@ -1,0 +1,85 @@
+---
+intent: 042-home-server-migration
+created: "2026-11-29T20:17:07Z"
+completed: "2026-11-29T20:17:07Z"
+status: complete
+---
+
+# Inception Log: home-server-migration
+
+## Overview
+
+**Intent**: Move BookSaver production from the VPS to the owner's home server (an Apple M2
+MacBook), with private admin access, one public entry for the login page, backups, a liveness
+alert and a staged cutover.
+**Type**: brown-field (infrastructure)
+**Created**: 2026-11-29
+
+## Artifacts Created
+
+| Artifact | Status | File |
+|----------|--------|------|
+| Requirements | ✅ | requirements.md |
+| System Context | ✅ | system-context.md |
+| Units | ✅ | units.md, units/*/unit-brief.md |
+| Stories | ✅ | units/*/stories/*.md |
+| Bolt Plan | ✅ | memory-bank/bolts/116 to 119 |
+
+## Summary
+
+| Metric | Count |
+|--------|-------|
+| Functional Requirements | 11 |
+| Units | 4 |
+| Stories | 9 |
+| Bolts Planned | 4 |
+
+## Host work done before this intent was written
+
+These are settings on the host, not repository changes. They were made on 2026-11-29 while the
+owner was setting the machine up, before these documents existed, and are recorded here so the
+runbook (FR-11) can account for them. Bolt 116 verifies each one again and writes it into the
+runbook.
+
+| Setting | How | Read back |
+|---------|-----|-----------|
+| macOS erased, account `rmarchuk`, no Apple ID, Location Services off, FileVault off | Owner, setup assistant | `fdesetup status`: Off |
+| Hostname `homeserver`; Remote Login and Screen Sharing on | Owner, System Settings | SSH and port 5900 answer |
+| Never sleep, lid closed | `sudo pmset -a disablesleep 1 sleep 0 disksleep 0` | `SleepDisabled 1`; survived the upgrade to macOS 27.2.1 |
+| This Mac's SSH key installed | `ssh-copy-id` | Key login works |
+| SSH keys only | `/etc/ssh/sshd_config.d/000-keys-only.conf` | Password attempt: `Permission denied (publickey)` |
+| Automatic login, immediate screen lock | `sysadminctl -autologin set` (run inside the user's session), `sysadminctl -screenLock immediate` | Restarted with the lid closed: console session present 15 seconds after boot |
+
+## Decision Log
+
+| Date | Decision | Rationale | Approved |
+|------|----------|-----------|----------|
+| 2026-11-10 | Move BookSaver to a home server built from the owner's MacBook; design it for more than BookSaver | The VPS address is CAPTCHA-walled on `cars.booking.com`; the owner wants a general home server | Owner: "the next big thing with Booksaver would be to move it from vps to my home server" |
+| 2026-11-18 | macOS stays on the machine | Apple Silicon | Owner: "Mac is not intel so we can only do macOS" |
+| 2026-11-29 | Tailscale for admin access, Caddy as the single front door | No open port at the house | Owner: "the setup with tailscale and caddy seems reasonable" |
+| 2026-11-29 | Docker Desktop as the container runtime | The owner already uses it | Owner: "i do it all the time, docker desktop etc." |
+| 2026-11-29 | FileVault off, automatic login on | Docker Desktop needs a logged-in session; a locked disk would stop every unattended restart | Owner declined FileVault at setup after the trade-off was explained |
+| 2026-11-29 | Tailscale Funnel for the login page, not a proxy that decrypts at its edge | The streamed login carries what users type; TLS should end on the home server | Engineering; fallbacks listed in the requirements |
+| 2026-11-29 | Car-rental checks are not in this intent | Issue #1 is its own feature; this intent only provides the home egress and reruns the probe | Engineering |
+| 2026-11-29 | No fixed LAN address on the router | The `.local` name and the tailnet name already find the server | Engineering |
+| 2026-11-29 | Four units, one simple bolt each | Host, application, safety nets and cutover can each be verified on their own | Engineering |
+| 2026-11-29 | Clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4; the open questions that remain are listed in the requirements with the bolt that needs each answer | Owner standing waiver |
+
+## Scope Changes
+
+| Date | Change | Reason | Impact |
+|------|--------|--------|--------|
+| 2026-11-29 | A Linux install on the MacBook was dropped | Apple Silicon | Containers run in Docker Desktop's VM; the image is rebuilt for ARM64 (FR-5) |
+
+## Ready for Construction
+
+- [x] All requirements documented
+- [x] System context defined
+- [x] Units decomposed
+- [x] Stories created for all units
+- [x] Bolts planned
+- [x] Human review: skipped under the standing waiver
+
+## Next Steps
+
+1. `/specsmd-construction-agent --unit="001-home-server-host" --bolt-id="116-home-server-host"`
