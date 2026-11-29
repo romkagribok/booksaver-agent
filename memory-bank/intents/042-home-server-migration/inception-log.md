@@ -63,6 +63,7 @@ runbook.
 | 2026-11-29 | Car-rental checks are not in this intent | Issue #1 is its own feature; this intent only provides the home egress and reruns the probe | Engineering |
 | 2026-11-29 | No fixed LAN address on the router | The `.local` name and the tailnet name already find the server | Engineering |
 | 2026-11-29 | Four units, one simple bolt each | Host, application, safety nets and cutover can each be verified on their own | Engineering |
+| 2026-11-29 | Backups, the rehearsal copy and the cutover copy are the whole `/data` volume, not only the database | Encrypted sessions are files in `/data/booking_sessions/`, outside SQLite; without them every user's session reads as missing | Engineering, from the Codex review of PR #129 |
 | 2026-11-29 | Clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4; the open questions that remain are listed in the requirements with the bolt that needs each answer | Owner standing waiver |
 
 ## Scope Changes
