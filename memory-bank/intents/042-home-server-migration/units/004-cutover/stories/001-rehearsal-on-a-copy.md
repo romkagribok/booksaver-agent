@@ -26,7 +26,7 @@ implemented: false
 
 ## Technical Notes
 
-Follow the VPS snapshot-staging shape: `sqlite3.backup` in the production container, copy out, run at home on the copy. A check at home may refresh a session that the VPS copy then lacks, so the rehearsal is short and its effect on sessions is what it measures.
+Follow the VPS snapshot-staging shape: `sqlite3.backup` in the production container, copy it out together with `/data/booking_sessions/` and the same `BOOKSAVER_SECRET_KEY`, run at home on the copy. Without the session files every user reads as missing and the rehearsal measures nothing about session continuity. A check at home may refresh a session that the VPS copy then lacks, so the rehearsal is short and its effect on sessions is what it measures.
 
 ## Dependencies
 

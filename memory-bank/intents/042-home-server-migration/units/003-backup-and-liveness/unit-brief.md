@@ -6,7 +6,7 @@ status: stories-defined
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:17:07Z"
+updated: "2026-11-29T20:24:01Z"
 ---
 
 # Unit Brief: Backup and liveness
@@ -18,7 +18,7 @@ Make loss of the laptop survivable and its silence visible: encrypted off-site b
 ## Scope
 
 ### In Scope
-- Nightly SQLite backup (backup API), `.env` and `config.toml`, encrypted on the host, stored off-site; restore drill.
+- Nightly backup of the whole `/data` volume (SQLite through the backup API, encrypted session files, schedule slots), `.env` and `config.toml`, encrypted on the host, stored off-site; restore drill.
 - A periodic liveness signal tied to BookSaver's heartbeat file, sent to an outside monitor that alerts the owner.
 
 ### Out of Scope
@@ -41,5 +41,5 @@ Make loss of the laptop survivable and its silence visible: encrypted off-site b
 
 ## Success Criteria
 
-- [ ] Three nightly backups exist off-site and a restore drill reproduces the row counts.
+- [ ] Three nightly backups exist off-site and a restore drill reproduces the row counts and every user's session file.
 - [ ] Stopping the container and unplugging the network each alert the owner within 30 minutes.

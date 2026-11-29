@@ -3,7 +3,7 @@ intent: 042-home-server-migration
 phase: inception
 status: units-defined
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:17:07Z"
+updated: "2026-11-29T20:24:01Z"
 ---
 
 # Requirements: Move BookSaver production to the owner's home server
@@ -104,12 +104,16 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Related Stories**: US-275
 
 ### FR-7: Encrypted off-site backup with a proven restore
-- **Description**: Every night a consistent copy of the SQLite database (taken with the SQLite
-  backup API, not a file copy), `.env` and `config.toml` is encrypted on the server and stored
-  somewhere outside the house. The encryption key is not stored with the backups.
-- **Acceptance Criteria**: Backups exist for three consecutive nights; a restore drill on another
-  directory yields a database that opens at the production schema version with the same row
-  counts for users, bookings and check history; the newest backup is at most 26 hours old.
+- **Description**: Every night a copy of the whole `/data` volume, `.env` and `config.toml` is
+  encrypted on the server and stored somewhere outside the house. The SQLite database inside it is
+  taken with the SQLite backup API, not a file copy. The volume also holds what is not in SQLite:
+  each user's encrypted Booking.com session (`/data/booking_sessions/`) and the persisted schedule
+  slots. The encryption key is not stored with the backups.
+- **Acceptance Criteria**: Backups exist for three consecutive nights; a restore drill into a
+  fresh volume yields a database that opens at the production schema version with the same row
+  counts for users, bookings and check history, and every session file present in production is
+  present in the restore and decrypts with the restored `BOOKSAVER_SECRET_KEY`; the newest backup
+  is at most 26 hours old.
 - **Priority**: Must
 - **Related Stories**: US-276
 
@@ -124,8 +128,9 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Related Stories**: US-277
 
 ### FR-9: Rehearsal on a copy of production
-- **Description**: Before cutover, BookSaver runs at home on a copy of the production database
-  with the Telegram poller and all notifications off, while the VPS stays in production. The
+- **Description**: Before cutover, BookSaver runs at home on a copy of the production `/data`
+  volume (database and encrypted session files) with the same `BOOKSAVER_SECRET_KEY`, with the
+  Telegram poller and all notifications off, while the VPS stays in production. The
   rehearsal shows whether each user's saved Booking.com session survives the change of address.
 - **Acceptance Criteria**: At no time do two daemons poll the same bot token; a scheduled-style
   check for each user with an active booking ends in a verified price or a recorded reason; the
@@ -135,12 +140,13 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Related Stories**: US-278
 
 ### FR-10: Cutover with the VPS as rollback
-- **Description**: The VPS daemon is stopped, a final backup is restored at home, the home daemon
-  starts, and production is read back. The VPS stays stopped and intact for 14 days. Rolling back
+- **Description**: The VPS daemon is stopped, a final backup of the whole `/data` volume is
+  restored at home, the home daemon starts, and production is read back. The VPS stays stopped and intact for 14 days. Rolling back
   is: stop the home daemon, restore its latest backup on the VPS, start the VPS daemon.
 - **Acceptance Criteria**: The release record shows the VPS container stopped before the home
   container started; the read-back shows a completed scheduled slot, a delivered message and a
-  `/connect` login at home; the rollback steps are written and were exercised once on a copy;
+  `/connect` login at home, and each user's session status equals its status on the VPS before the
+  stop; the rollback steps are written and were exercised once on a copy;
   after 14 days the owner's decision on the VPS is recorded.
 - **Priority**: Must
 - **Related Stories**: US-279
