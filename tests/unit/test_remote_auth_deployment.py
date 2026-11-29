@@ -64,3 +64,24 @@ def test_home_server_compose_publishes_no_port() -> None:
     active = [line.split("#")[0].strip() for line in compose.splitlines()]
     assert "ports:" not in active
     assert "external: true" in active
+
+
+def test_home_server_compose_runs_booksaver_like_the_root_compose() -> None:
+    # The home file is a second copy of the service; a variable or limit changed in only one
+    # of them would start BookSaver at home without its model key or with other limits.
+    shared = (
+        "- BOOKSAVER_",
+        "mem_limit:",
+        "memswap_limit:",
+        "shm_size:",
+        "stop_grace_period:",
+        "test:",
+    )
+
+    def service_settings(filename: str) -> set[str]:
+        lines = (ROOT / filename).read_text().split("\n  caddy:")[0].splitlines()
+        return {line.strip() for line in lines if line.strip().startswith(shared)}
+
+    assert service_settings("deploy/home-server/compose.yml") == service_settings(
+        "docker-compose.yml"
+    )
