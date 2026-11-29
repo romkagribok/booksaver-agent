@@ -1,9 +1,9 @@
 ---
 intent: 042-home-server-migration
-phase: inception
-status: units-defined
+phase: construction
+status: construction
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:24:01Z"
+updated: "2026-11-29T21:58:49Z"
 ---
 
 # Requirements: Move BookSaver production to the owner's home server
@@ -20,8 +20,14 @@ more than just booksaver so this is a big project".
 
 The machine is an Apple M2 MacBook, 8 GB RAM, 228 GB disk, battery at 91% capacity, running macOS
 27.2.1 (read from the host on 2026-11-29). Owner, 2026-11-18: "Mac is not intel so we can only do
-macOS". Containers therefore run in Docker Desktop's Linux VM and the image must be built for
-ARM64.
+macOS". Containers therefore run in a Linux VM and the image must be built for ARM64.
+
+**Amendment, 2026-11-29 (container runtime).** The first version of this intent named Docker
+Desktop. Before it was installed the owner chose Colima: "we decided to go with colima instead of
+docker desktop to stay in the cli realm and i think it would be cleaner". Colima is installed and
+updated with Homebrew, has no graphical first run and no dialogs, and is configured by one file.
+FR-3, the constraints and the assumptions below now name Colima. Automatic login stays: Colima's
+Homebrew service starts at login.
 
 This intent delivers a hardened host, private admin access, one public entry for the login page,
 BookSaver qualified on ARM64, backups, a liveness alert, and a staged cutover with the VPS kept as
@@ -65,11 +71,12 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Related Stories**: US-272
 
 ### FR-3: Containers start unattended
-- **Description**: Docker Desktop starts at login without a prompt, its VM is capped so macOS
-  keeps at least 3 GB, and containers with a restart policy come back after a host restart.
+- **Description**: Colima starts at login as a Homebrew service without a prompt, its VM is
+  capped so macOS keeps at least 3 GB, the VM sees only the services directory on the host, and
+  containers with a restart policy come back after a host restart.
 - **Acceptance Criteria**: After `shutdown -r`, with nobody touching the machine, a test container
-  with `restart: unless-stopped` reports healthy within 10 minutes; the Docker VM memory limit is
-  at most 5 GB.
+  with `restart: unless-stopped` reports healthy within 10 minutes; `colima list` shows a memory limit
+  of at most 5 GB; the VM's only host mount is the services directory, read-only.
 - **Priority**: Must
 - **Related Stories**: US-273
 
@@ -197,8 +204,8 @@ rollback. Car-rental checks themselves are a separate intent.
 **Project-wide standards**: loaded from the memory-bank standards folder by Construction.
 
 **Intent-specific constraints**:
-- macOS on Apple Silicon. Containers run in Docker Desktop's Linux VM, which starts only after a
-  user logs in, so automatic login is required and FileVault must stay off. The disk is still
+- macOS on Apple Silicon. Containers run in Colima's Linux VM (Apple's virtualization framework),
+  which its Homebrew service starts only after a user logs in, so automatic login is required and FileVault must stay off. The disk is still
   hardware-encrypted, but a thief who boots the machine is stopped only by the screen lock.
 - The built-in keyboard is broken; Screen Sharing and an external keyboard are the consoles.
 - ADR-021 stays: one coordinator, one browser at a time.
@@ -223,7 +230,7 @@ rollback. Car-rental checks themselves are a separate intent.
 | Saved sessions survive the change of address | Every user, including user 4, must log in again | FR-9 records each user's session status; the owner warns users before cutover |
 | The home address unblocks `cars.booking.com` for automation | The move does not help issue #1 | The issue #1 probe is rerun from the home server in unit 002; the move still stands on the owner's other reasons |
 | Tailscale Funnel works from the macOS system daemon and carries the WebSocket stream | No public login page | Fallbacks in order: the smallest VPS as an encrypted TCP relay; a tunnel that decrypts at its edge only with the owner's explicit acceptance |
-| Docker Desktop runs unattended with the lid closed | Containers do not start after a restart | Tested in FR-3 before anything depends on it; another runtime is the fallback |
+| Colima comes back by itself after a restart, including an unclean one | Containers do not start; Colima's FAQ says a macOS restart can leave it in a "Broken" state that needs `colima stop --force` | Tested in FR-3 with a clean and an unclean restart before anything depends on it; the fix goes in the runbook and FR-8 detects it; Docker Desktop is the fallback |
 | A laptop battery covers short power cuts | Outage until power returns | FR-8 alert; start-on-power behaviour is tested and recorded |
 | Home internet is reliable enough | Missed scheduled checks | Checks are spread through the day; FR-8 shows outages; accepted by the owner |
 

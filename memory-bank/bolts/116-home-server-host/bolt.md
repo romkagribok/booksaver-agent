@@ -3,16 +3,19 @@ id: 116-home-server-host
 unit: 001-home-server-host
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: planned
+status: in-progress
 stories:
   - 001-stays-up-and-recovers
   - 002-private-admin-access
   - 003-containers-start-unattended
 created: "2026-11-29T20:17:07Z"
-started: null
+started: "2026-11-29T20:35:43Z"
 completed: null
-current_stage: null
-stages_completed: []
+current_stage: implement
+stages_completed:
+  - name: plan
+    completed: "2026-11-29T20:36:41Z"
+    artifact: implementation-plan.md
 requires_bolts: []
 enables_bolts: [117-booksaver-on-home-server, 118-backup-and-liveness]
 requires_units: []
@@ -48,6 +51,6 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stages
 
-- [ ] **1. Plan**: Pending → implementation-plan.md
-- [ ] **2. Implement**: Pending → implementation-walkthrough.md
+- [x] **1. Plan**: Complete → implementation-plan.md (checkpoint skipped under the standing waiver)
+- [ ] **2. Implement**: In progress → implementation-walkthrough.md
 - [ ] **3. Test**: Pending → test-walkthrough.md
