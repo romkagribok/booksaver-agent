@@ -193,6 +193,10 @@ def test_bootstrap_detaches_on_pagehide_and_resumes_on_return(tmp_path: Path) ->
     assert "window.addEventListener('pageshow',resumeOnReturn)" in body
     assert "document.addEventListener('visibilitychange',resumeOnReturn)" in body
     assert "viewerAuthorized||terminalState||closeRequested" in body
+    # US-281: noVNC 1.6 reports a socket dropped while connected as clean, so a drop after an
+    # app switch must reconnect without consulting the clean flag.
+    assert "if(!reconnectAttempted||stable){" in body
+    assert "clean===false" not in body
     # A reloaded page resumes its viewer session before spending the launch link.
     assert "await jsonRequest('/api/connect/resume'" in body
     assert "body:JSON.stringify({launch_token:launchToken})" in body

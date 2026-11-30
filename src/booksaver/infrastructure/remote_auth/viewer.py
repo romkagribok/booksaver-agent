@@ -519,10 +519,12 @@ async function connectViewer(state){
   rfb=null;
   if(terminalState)return;
   // One automatic reconnect per drop of a stable connection; a flapping link stays bounded
-  // until the user returns to the page, which re-arms it.
+  // until the user returns to the page, which re-arms it. Every disconnect that reaches this
+  // point was unrequested: noVNC reports a socket dropped while connected (a phone switching
+  // apps) as clean, so the clean flag cannot tell a drop from an intended close.
   const stable=connectedAt>0&&Date.now()-connectedAt>=stableConnectionMs;
   connectedAt=0;
-  if(event.detail&&event.detail.clean===false&&(!reconnectAttempted||stable)){
+  if(!reconnectAttempted||stable){
    reconnectAttempted=true;
    setViewerError('Remote browser disconnected. Reconnecting once…');
    schedulePoll(750);

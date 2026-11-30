@@ -25,7 +25,7 @@ as the front door, and the runbook (FR-1, FR-2, FR-3, FR-4, FR-11).
 **Description**: BookSaver built and qualified for ARM64 on the host, and its login page published
 through Tailscale Funnel and Caddy (FR-5, FR-6).
 
-**Stories**: US-274, US-275, US-280. **Bolt**: `117-booksaver-on-home-server`.
+**Stories**: US-274, US-275, US-280, US-281. **Bolt**: `117-booksaver-on-home-server`.
 
 **Estimated Complexity**: M
 

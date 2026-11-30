@@ -22,12 +22,13 @@ last_updated: "2026-11-30T01:22:11Z"
 |------|--------|--------|--------|----------|
 | 2026-11-29T22:48:59Z | reorder | Started while bolt 116 is still open | 116 waits only on a seven-day soak and a power-return test; nothing here depends on either | Engineering, under the standing waiver |
 | 2026-11-30T00:41:15Z | add-story | US-280 added to bolt 117 | The rehearsal found that the session classifiers do not recognise the sign-out redirect as the home address receives it (no `content-type`); a code change that US-274 excludes | Engineering, under the standing waiver |
+| 2026-11-30T02:33:26Z | add-story | US-281 added to bolt 117 | The owner's first login through the public door failed when switching to the mail app for the code | Engineering, under the standing waiver |
 
 ## Current Bolt Structure
 
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
-| 117-booksaver-on-home-server | US-274, US-275, US-280 | ⏳ in-progress | 2026-11-30T00:41:15Z |
+| 117-booksaver-on-home-server | US-274, US-275, US-280, US-281 | ⏳ in-progress | 2026-11-30T02:33:26Z |
 
 ## Execution History
 
@@ -47,6 +48,7 @@ last_updated: "2026-11-30T01:22:11Z"
 | 2026-11-30T00:47:19Z | 117-booksaver-on-home-server | cars-probe | Anonymous, in the application's mobile Chromium. VPS: 405 with `x-amzn-waf-action: captcha` on both URLs. Home: 200 and no challenge on both; the search page shows the place and dates and then an error where results belong, cause not established. No challenge was attempted anywhere |
 | 2026-11-30T01:18:03Z | 117-booksaver-on-home-server | production-read-back | The owner's next scheduled check on the VPS ran at 01:16:05Z, after the two signed-in runs from the home address: reservations refresh `complete`, 3 accepted in 79 seconds, verdict `no_equivalent_offer` as before. Using the same saved session from the home address did not sign production out. Codex review of `e37e9ef`: no findings |
 | 2026-11-30T01:22:11Z | 117-booksaver-on-home-server | review-fix | Codex on `e6ed743`, P2: the runbook's refresh command extracted a new copy over the old volume, which would keep a session file that a user had deleted in production since the first copy. The refresh now removes the volume first (`docker compose down -v`), in the runbook and in the script's own instructions. The copy made on 2026-11-30 went into a new volume, so it holds nothing stale |
+| 2026-11-30T02:33:26Z | 117-booksaver-on-home-server | fix | Owner's report from the phone after cutover: returning from Outlook with the verification code showed "connection was lost". noVNC 1.6.0 in the image reports a socket dropped while connected as clean, and the viewer reconnected only on unclean drops. Through the construction agent: the clean condition removed, test assertion added, page script passes `node --check`, viewer tests 23 passed |
 
 ## Execution Summary
 
@@ -57,7 +59,7 @@ last_updated: "2026-11-30T01:22:11Z"
 | Bolts completed | 0 |
 | Bolts in progress | 1 |
 | Bolts remaining | 0 |
-| Replanning events | 2 |
+| Replanning events | 3 |
 
 ## Notes
 
