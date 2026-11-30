@@ -3,15 +3,18 @@ id: 118-backup-and-liveness
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: planned
+status: in-progress
 stories:
   - 001-encrypted-off-site-backup
   - 002-alert-when-dark
 created: "2026-11-29T20:17:07Z"
-started: null
+started: "2026-11-30T02:18:19Z"
 completed: null
-current_stage: null
-stages_completed: []
+current_stage: implement
+stages_completed:
+  - name: plan
+    completed: "2026-11-30T02:18:19Z"
+    artifact: implementation-plan.md
 requires_bolts: [116-home-server-host]
 enables_bolts: [119-cutover]
 requires_units: []
@@ -46,6 +49,6 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stages
 
-- [ ] **1. Plan**: Pending → implementation-plan.md
+- [x] **1. Plan**: Complete → implementation-plan.md
 - [ ] **2. Implement**: Pending → implementation-walkthrough.md
 - [ ] **3. Test**: Pending → test-walkthrough.md
