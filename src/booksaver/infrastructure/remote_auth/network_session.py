@@ -417,7 +417,8 @@ class BookingServerSessionVerifier:
             return _ProbeResult(ServerSessionProbeOutcome.BLOCKED_REDIRECT, evidence)
         if (
             status == 302
-            and media is ServerMediaClass.HTML
+            # The origin sends the sign-in redirect with no content-type; the edge sends text/html.
+            and media in (ServerMediaClass.HTML, ServerMediaClass.MISSING)
             and redirect is ServerRedirectClass.BOOKING_OAUTH
         ):
             return _ProbeResult(ServerSessionProbeOutcome.SIGNED_OUT, evidence)

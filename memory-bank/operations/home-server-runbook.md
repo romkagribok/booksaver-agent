@@ -203,6 +203,56 @@ This is a full build from `Dockerfile` (about two minutes). Build and suite logs
 `~/booksaver-releases/<name>-<sha7>/` on the host. `docker build` prints a deprecation notice for
 the legacy builder; `brew install docker-buildx` adds the current one.
 
+### The rehearsal copy (since 2026-11-30)
+
+`/opt/srv/booksaver` holds `compose.yml`, `.env` and `config.toml`, and the volume
+`booksaver_booksaver-data` holds a copy of production's `/data` taken on 2026-11-30. It contains
+every user's encrypted Booking.com session and the key that opens them. **The daemon is not
+running and must not be started on this copy as it is:** its scheduler would check every user's
+bookings from the home address.
+
+Two guards keep the copy away from production's Telegram bot: `.env` has a placeholder instead
+of the bot token, and `config.toml` has `[telegram_bot]` and `[remote_auth]` off. The real token
+goes in at cutover, after the VPS daemon is stopped. Only one machine may poll a bot token.
+
+One signed-in check of the owner's own booking, which works on a throwaway clone of the copy and
+sends nothing:
+
+```bash
+cd /opt/srv/booksaver
+docker compose run --rm --no-deps -T --entrypoint python booksaver \
+  /app/scripts/price_check_probe.py --config /data/config.toml --timeout-seconds 300
+```
+
+It prints one JSON line. `"completion": "result"` means the session was accepted and the price
+run finished; `"unavailable"` means the reservations refresh did not get through.
+
+Taking a fresh copy of production's data, from the admin Mac in a checkout of the repository.
+SQLite goes through the backup API, so production keeps running; the stream passes through the
+Mac's memory only:
+
+```bash
+# Always into an empty volume. Extracting over the old copy would keep files production has
+# since deleted, such as a session a user removed.
+ssh homeserver 'cd /opt/srv/booksaver && docker compose down -v'
+ssh booksaver 'docker exec -i booksaver python -' < deploy/home-server/export_data.py \
+  | ssh homeserver 'cd /opt/srv/booksaver && \
+      docker compose run --rm --no-deps -T --entrypoint tar booksaver -C /data -xf -'
+```
+
+`down -v` deletes the volume `booksaver_booksaver-data`; `.env` and `config.toml` are files beside
+the Compose file and stay. Never run it once this server is production.
+
+Afterwards compare `pragma integrity_check`, row counts and the SHA-256 of the files in
+`booking_sessions/` on both sides.
+
+Removing the copy, if the move is abandoned:
+`docker compose -f /opt/srv/booksaver/compose.yml down -v`, then delete `/opt/srv/booksaver`.
+
+What Booking.com looks like from here (2026-11-30): the account page answers a cookie-less
+request with a plain redirect to sign-in and no bot challenge, where the VPS gets a challenge;
+`cars.booking.com` answers 200, where the VPS gets a CAPTCHA.
+
 ## 6. Updates
 
 | What | How | Restart needed |

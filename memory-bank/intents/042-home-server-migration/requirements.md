@@ -98,7 +98,7 @@ rollback. Car-rental checks themselves are a separate intent.
   with notifications off, a signed-in mobile-web check of one of the owner's bookings from the
   home address verifies a price.
 - **Priority**: Must
-- **Related Stories**: US-274
+- **Related Stories**: US-274, US-280
 
 ### FR-6: Public login page without an open port
 - **Description**: The `/connect` login page and its `/websockify` stream are served over public

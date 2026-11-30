@@ -392,6 +392,41 @@ def test_baseline_must_be_exact_signed_out_contract() -> None:
         )
 
 
+def test_sign_out_redirect_without_content_type_is_the_signed_out_baseline() -> None:
+    # US-280: what the home address receives; the header dict must be non-empty for the helper.
+    value, _browser = verifier(
+        [
+            Response(
+                302,
+                headers={"location": "https://account.booking.com/auth/oauth2?state=sensitive"},
+                body=b"",
+            )
+        ]
+    )
+    result = value.establish_baseline()
+
+    assert result.outcome is ServerSessionProbeOutcome.SIGNED_OUT
+    assert result.evidence.media is ServerMediaClass.MISSING
+
+
+def test_sign_out_redirect_with_another_media_type_is_not_signed_out() -> None:
+    value, _browser = verifier(
+        [
+            Response(
+                302,
+                headers={
+                    "content-type": "application/json",
+                    "location": "https://account.booking.com/auth/oauth2?state=sensitive",
+                },
+                body=b"",
+            )
+        ]
+    )
+    result = value.establish_baseline()
+
+    assert result.outcome is not ServerSessionProbeOutcome.SIGNED_OUT
+
+
 def test_wrong_oauth_path_is_contract_change_not_signed_out() -> None:
     value, _browser = verifier(
         [
