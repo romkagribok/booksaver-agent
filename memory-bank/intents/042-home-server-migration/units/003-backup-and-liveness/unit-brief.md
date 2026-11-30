@@ -2,7 +2,7 @@
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
 phase: construction
-status: complete
+status: in-progress
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-29T20:17:07Z"
@@ -19,7 +19,7 @@ Make a bad command survivable and the server's silence visible: a nightly copy o
 
 ### In Scope
 - Nightly copy of the whole `/data` volume onto the host's disk outside the VM, 14 kept.
-- A scheduled GitHub Actions check of the public `/healthz` that alerts the owner through the BookSaver bot.
+- A healthchecks.io dead-man check pinged from the server while BookSaver is healthy (US-282; replaced the GitHub Actions check of US-277 on 2026-11-30).
 
 ### Out of Scope
 - Backups of other services (each adds its own entry later).
@@ -38,6 +38,7 @@ Make a bad command survivable and the server's silence visible: a nightly copy o
 |-------|-------|----------|------|
 | US-276 | A bad command or a dead VM disk loses at most a day of data | Must | 118-backup-and-liveness |
 | US-277 | The owner is alerted when the server goes dark | Must | 118-backup-and-liveness |
+| US-282 | healthchecks.io tells the owner when the server goes dark | Must | 120-healthchecks-liveness |
 
 ## Success Criteria
 

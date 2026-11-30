@@ -34,7 +34,7 @@ through Tailscale Funnel and Caddy (FR-5, FR-6).
 **Description**: Nightly encrypted off-site backup with a restore drill, and the outside liveness
 alert (FR-7, FR-8).
 
-**Stories**: US-276, US-277. **Bolt**: `118-backup-and-liveness`.
+**Stories**: US-276, US-277, US-282. **Bolts**: `118-backup-and-liveness`, `120-healthchecks-liveness`.
 
 **Estimated Complexity**: S
 

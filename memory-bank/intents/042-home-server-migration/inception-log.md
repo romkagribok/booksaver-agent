@@ -31,7 +31,7 @@ alert and a staged cutover.
 |--------|-------|
 | Functional Requirements | 11 |
 | Units | 4 |
-| Stories | 11 |
+| Stories | 12 |
 | Bolts Planned | 4 |
 
 ## Host work done before this intent was written
@@ -72,6 +72,8 @@ runbook.
 | 2026-11-30 | Liveness alert through the BookSaver bot from a scheduled GitHub Actions workflow, not from the VPS | Owner will cancel the VPS soon; the repository is public, so scheduled workflows cost nothing | Owner |
 | 2026-11-30 | Cut over today; the rehearsal is what bolt 117 ran; other users' sessions are tested after cutover; rollback is starting the stopped VPS container | Owner: "I would like to have this milestone today"; the VPS stays intact for 14 days, so going back takes minutes | Owner |
 | 2026-11-30 | US-281 added to unit 002 and bolt 117: the login page reconnects after an app switch | Found by the owner during the cutover read-back; the viewer ignored drops that noVNC reports as clean | Engineering, under the standing waiver |
+| 2026-11-30 | Liveness moves to healthchecks.io with its own Telegram bot; the GitHub workflow and its secrets are removed (US-282, bolt 120) | GitHub ran the five-minute schedule once in 12 hours. Owner: "If GitHub actions only runs this if not busy that's stupid and we should get rid of it. Health checks io sounds good if it's free and I'm fine with their own [bot]" | Owner |
+| 2026-11-30 | The VPS is cancelled today instead of after 14 days | Owner: "I can do it after work today"; the first scheduled checks at home had passed for every user | Owner |
 | 2026-11-29 | Clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4; the open questions that remain are listed in the requirements with the bolt that needs each answer | Owner standing waiver |
 
 ## Scope Changes
@@ -82,6 +84,7 @@ runbook.
 | 2026-11-29 | Docker Desktop replaced by Colima | Owner's choice before installation | FR-3, constraints, assumptions, US-273 and bolt 116's plan reworded; no unit, story or bolt added or removed |
 | 2026-11-30 | One story added (US-280), code change in the session classifiers | Found by the rehearsal on the home address | Bolt 117 grows by one story; no unit or bolt added |
 | 2026-11-30 | FR-7 narrowed to a copy on the server's disk; FR-8 monitor chosen; FR-9 narrowed to the owner's booking; FR-10 rollback without restore | Owner decisions before cutover | US-276 to US-279 reworded; bolts 118 and 119 planned on them; no unit, story or bolt added |
+| 2026-11-30 | FR-8 monitor replaced; FR-10 rollback window dropped | GitHub's schedule unreliable; owner's choice | One story and one bolt added (US-282, bolt 120) |
 
 ## Ready for Construction
 
