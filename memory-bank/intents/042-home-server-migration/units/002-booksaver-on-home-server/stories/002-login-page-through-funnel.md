@@ -2,11 +2,11 @@
 id: 002-login-page-through-funnel
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 117-booksaver-on-home-server
-implemented: false
+implemented: true
 ---
 
 # Story: US-275 Users reach the login page through Funnel and Caddy
@@ -19,10 +19,11 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** a phone on mobile data, **When** the owner opens a `/connect` link and signs in through the streamed browser, **Then** the login completes.
-- [ ] **Given** Funnel is on, **When** the home public address is scanned from outside, **Then** no TCP port is open.
-- [ ] **Given** the Caddy configuration, **When** it is read, **Then** it has no access log and `/websockify` goes to port 6080, everything else to 8080.
-- [ ] **Given** the bot sends a login link, **When** it is read, **Then** it carries the new address.
+- [x] **Given** a phone on mobile data, **When** the owner opens a `/connect` link and signs in through the streamed browser, **Then** the login completes.
+- [x] **Given** Funnel is on, **When** the home public address is scanned from outside, **Then** no TCP port is open.
+  - Met by substitution (bolt 116): the shared public address belongs to the provider's carrier-grade NAT, so scanning it would scan their gateway. The router has no port forwards and UPnP is off; Caddy publishes only on 127.0.0.1; Funnel serves only 443.
+- [x] **Given** the Caddy configuration, **When** it is read, **Then** it has no access log and `/websockify` goes to port 6080, everything else to 8080.
+- [x] **Given** the bot sends a login link, **When** it is read, **Then** it carries the new address.
 
 ## Technical Notes
 

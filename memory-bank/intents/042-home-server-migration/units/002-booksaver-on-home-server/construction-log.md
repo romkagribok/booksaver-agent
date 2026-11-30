@@ -2,7 +2,7 @@
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 created: "2026-11-29T22:48:59Z"
-last_updated: "2026-11-30T01:22:11Z"
+last_updated: "2026-11-30T02:53:29Z"
 ---
 
 # Construction Log: 002-booksaver-on-home-server
@@ -49,6 +49,9 @@ last_updated: "2026-11-30T01:22:11Z"
 | 2026-11-30T01:18:03Z | 117-booksaver-on-home-server | production-read-back | The owner's next scheduled check on the VPS ran at 01:16:05Z, after the two signed-in runs from the home address: reservations refresh `complete`, 3 accepted in 79 seconds, verdict `no_equivalent_offer` as before. Using the same saved session from the home address did not sign production out. Codex review of `e37e9ef`: no findings |
 | 2026-11-30T01:22:11Z | 117-booksaver-on-home-server | review-fix | Codex on `e6ed743`, P2: the runbook's refresh command extracted a new copy over the old volume, which would keep a session file that a user had deleted in production since the first copy. The refresh now removes the volume first (`docker compose down -v`), in the runbook and in the script's own instructions. The copy made on 2026-11-30 went into a new volume, so it holds nothing stale |
 | 2026-11-30T02:33:26Z | 117-booksaver-on-home-server | fix | Owner's report from the phone after cutover: returning from Outlook with the verification code showed "connection was lost". noVNC 1.6.0 in the image reports a socket dropped while connected as clean, and the viewer reconnected only on unclean drops. Through the construction agent: the clean condition removed, test assertion added, page script passes `node --check`, viewer tests 23 passed |
+| 2026-11-30T02:38:40Z | 117-booksaver-on-home-server | deployed | Through the operations agent: `arm64-098e33c` (PR #134, merged `9ad94c5`) built at home before the merge and confirmed equal to `main`'s code after it; production at home switched to it; healthy; the login page served from outside carries the fix |
+| 2026-11-30T02:43:31Z | 117-booksaver-on-home-server | login-passed | The owner's `/connect` login from a phone on mobile data through the public door completed, including the switch to Outlook for the code ("it works now"); the refresh after it found 3 reservations, 1 eligible. US-275 and US-281 verified |
+| 2026-11-30T02:53:29Z | 117-booksaver-on-home-server | completed | Implement and test walkthroughs written. US-274's verified-price criterion not met as written (the owner's only active booking is sold out); accepted by the owner when closing the move. Closed with `bolt-complete.cjs` |
 
 ## Execution Summary
 

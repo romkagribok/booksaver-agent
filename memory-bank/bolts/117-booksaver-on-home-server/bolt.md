@@ -3,7 +3,7 @@ id: 117-booksaver-on-home-server
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-runs-natively-on-arm64
   - 002-login-page-through-funnel
@@ -11,14 +11,22 @@ stories:
   - 004-login-survives-app-switch
 created: "2026-11-29T20:17:07Z"
 started: "2026-11-29T22:48:59Z"
-completed: null
-current_stage: implement
+completed: "2026-11-30T02:55:35Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-11-29T22:49:40Z"
     artifact: implementation-plan.md
-requires_bolts: [116-home-server-host]
-enables_bolts: [119-cutover]
+  - name: implement
+    completed: "2026-11-30T02:53:29Z"
+    artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-11-30T02:53:29Z"
+    artifact: test-walkthrough.md
+requires_bolts:
+  - 116-home-server-host
+enables_bolts:
+  - 119-cutover
 requires_units: []
 blocks: false
 complexity:

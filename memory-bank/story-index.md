@@ -973,17 +973,17 @@ Move BookSaver production from the VPS to the owner's home server.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-274` | BookSaver runs natively on ARM64 | Home server | Planned | `002-booksaver-on-home-server/stories/001-runs-natively-on-arm64.md` |
-| `US-275` | Users reach the login page through Funnel and Caddy | Home server | Planned | `002-booksaver-on-home-server/stories/002-login-page-through-funnel.md` |
-| `US-280` | The session check recognises Booking.com's sign-out answer as served at home | Home server | Planned | `002-booksaver-on-home-server/stories/003-session-check-reads-home-signout.md` |
-| `US-281` | The login page reconnects after the user switches apps | Home server | Planned | `002-booksaver-on-home-server/stories/004-login-survives-app-switch.md` |
+| `US-274` | BookSaver runs natively on ARM64 | Home server | Complete | `002-booksaver-on-home-server/stories/001-runs-natively-on-arm64.md` |
+| `US-275` | Users reach the login page through Funnel and Caddy | Home server | Complete | `002-booksaver-on-home-server/stories/002-login-page-through-funnel.md` |
+| `US-280` | The session check recognises Booking.com's sign-out answer as served at home | Home server | Complete | `002-booksaver-on-home-server/stories/003-session-check-reads-home-signout.md` |
+| `US-281` | The login page reconnects after the user switches apps | Home server | Complete | `002-booksaver-on-home-server/stories/004-login-survives-app-switch.md` |
 
 ### 003-backup-and-liveness
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-276` | A bad command or a dead VM disk loses at most a day of data | Home server | Planned | `003-backup-and-liveness/stories/001-encrypted-off-site-backup.md` |
-| `US-277` | The owner is alerted when the server goes dark | Home server | Planned | `003-backup-and-liveness/stories/002-alert-when-dark.md` |
+| `US-276` | A bad command or a dead VM disk loses at most a day of data | Home server | Complete | `003-backup-and-liveness/stories/001-encrypted-off-site-backup.md` |
+| `US-277` | The owner is alerted when the server goes dark | Home server | Complete | `003-backup-and-liveness/stories/002-alert-when-dark.md` |
 
 ### 004-cutover
 

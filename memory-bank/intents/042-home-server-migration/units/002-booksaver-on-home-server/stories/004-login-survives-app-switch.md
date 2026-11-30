@@ -2,11 +2,11 @@
 id: 004-login-survives-app-switch
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-30T02:33:26Z"
 assigned_bolt: 117-booksaver-on-home-server
-implemented: false
+implemented: true
 ---
 
 # Story: US-281 The login page reconnects after the user switches apps
@@ -29,9 +29,9 @@ start. The server side (ADR-053: three-minute grace, resume on return) was not i
 
 ## Acceptance Criteria
 
-- [ ] **Given** a connected viewer whose socket drops, **When** the drop is reported clean, **Then** the viewer reconnects once, as it already did for an unclean drop.
-- [ ] **Given** a flapping connection, **When** a second drop follows within five seconds of the reconnect, **Then** the viewer stops and shows the final message, as today.
-- [ ] **Given** the owner on a phone, **When** they switch to their mail app during a login and return within three minutes, **Then** the remote browser is back and the login can be finished.
+- [x] **Given** a connected viewer whose socket drops, **When** the drop is reported clean, **Then** the viewer reconnects once, as it already did for an unclean drop.
+- [x] **Given** a flapping connection, **When** a second drop follows within five seconds of the reconnect, **Then** the viewer stops and shows the final message, as today.
+- [x] **Given** the owner on a phone, **When** they switch to their mail app during a login and return within three minutes, **Then** the remote browser is back and the login can be finished.
 
 ## Technical Notes
 
