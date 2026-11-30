@@ -2,7 +2,7 @@
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
 created: "2026-11-30T02:18:19Z"
-last_updated: "2026-11-30T02:53:29Z"
+last_updated: "2026-11-30T14:40:58Z"
 ---
 
 # Construction Log: 003-backup-and-liveness
@@ -36,6 +36,7 @@ last_updated: "2026-11-30T02:53:29Z"
 | 2026-11-30T02:25:20Z | 118-backup-and-liveness | alert-proven | PR #133 merged (`3f176c1`). Hand runs: 02:23 no change, no message; 02:24 public door closed, `ALERT:` sent; 02:25 reopened, `RECOVERED:` sent |
 | 2026-11-30T02:25:48Z | 118-backup-and-liveness | copy-proven | LaunchAgent bootstrapped on the host and run once: 21 MB copy, mode 600 in a 700 directory; extracted into a scratch volume: integrity ok, 3 users, 15 bookings, 3 sessions |
 | 2026-11-30T02:53:29Z | 118-backup-and-liveness | completed | Walkthroughs written; the first scheduled nightly run (09:15Z) is read in the cutover follow-up. Closed with `bolt-complete.cjs` |
+| 2026-11-30T14:40:58Z | 118-backup-and-liveness | finding | GitHub ran the liveness workflow's `*/5` schedule once in 12 hours (11:54:49Z). The hand runs proved the logic and messages; the trigger is unreliable. US-277's criteria were met by hand runs only. A reliable trigger needs the owner's choice; to be planned as a follow-up story |
 
 ## Execution Summary
 

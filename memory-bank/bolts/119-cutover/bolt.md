@@ -3,19 +3,27 @@ id: 119-cutover
 unit: 004-cutover
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-rehearsal-on-a-copy
   - 002-cutover-with-rollback
 created: "2026-11-29T20:17:07Z"
 started: "2026-11-30T02:18:19Z"
-completed: null
-current_stage: implement
+completed: "2026-11-30T14:41:32Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-11-30T02:18:19Z"
     artifact: implementation-plan.md
-requires_bolts: [117-booksaver-on-home-server, 118-backup-and-liveness]
+  - name: implement
+    completed: "2026-11-30T14:40:58Z"
+    artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-11-30T14:40:58Z"
+    artifact: test-walkthrough.md
+requires_bolts:
+  - 117-booksaver-on-home-server
+  - 118-backup-and-liveness
 enables_bolts: []
 requires_units: []
 blocks: false

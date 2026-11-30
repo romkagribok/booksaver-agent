@@ -1,7 +1,7 @@
 ---
 intent: 042-home-server-migration
 bolts: [117-booksaver-on-home-server, 118-backup-and-liveness, 119-cutover]
-status: live-awaiting-scheduled-read-back
+status: live
 created: "2026-11-30T02:53:29Z"
 ---
 
@@ -46,17 +46,40 @@ complete"). Human stage checkpoints skipped under the standing waiver.
 ## Read-back against the acceptance criteria (US-279, FR-10)
 
 - [x] VPS container stopped before the home container started (02:23:01 vs 02:23:46).
-- [ ] **A completed scheduled slot at home**: the first is user 3's at 08:42:51Z, then user 4's at
-      13:03:36Z and the owner's at 14:09:53Z. Pending.
+- [x] **Completed scheduled slots at home**: user 3 at 08:42:51Z (finished 08:43:43Z), user 4 at
+      13:03:36Z (13:04:57Z), the owner at 14:09:53Z (14:12:14Z); none missed.
 - [x] A delivered message: the owner received the `/checknow` result and the post-login refresh
       message; the alert's two messages went through the same bot.
 - [x] A `/connect` login at home: 02:43Z.
 - [x] Row counts match the VPS at the stop (02:23:30).
-- [ ] Each user's session status after their first check at home vs the VPS before the stop: the
-      owner's is `ready` after checks at home (validated 02:46:57Z). Users 3 and 4 are `ready` on
-      carried-over validation from the VPS; their first checks at home are the slots above. Pending.
+- [x] Each user's session status after their first check at home vs the VPS before the stop: all
+      three `ready` before, all three `ready` after, each validated from the home address (user 3
+      08:43:43Z, user 4 13:04:33Z, owner 14:11:51Z). Nobody has to reconnect.
 - [x] The owner's decision on the VPS: cancel it after the rollback window ("i plan to get rid off
       it relatively soon to stop paying", 2026-11-30). The window ends 2026-12-14.
+
+## Scheduled read-back (2026-11-30T14:40Z)
+
+| User | Slot | Refresh | Check | Session |
+|------|------|---------|-------|---------|
+| 3 | 08:42:51Z completed | complete, 0 reservations (0 on the VPS before) | none: no booking | `ready`, validated 08:43:43Z |
+| 4 (owner's dad) | 13:03:36Z completed | complete, 1 found, 1 eligible (same on the VPS) | `no_equivalent_offer`, no availability | `ready`, validated 13:04:33Z |
+| 1 (owner) | 14:09:53Z completed | complete, 3 found, 1 eligible (same) | `no_equivalent_offer`, no availability | `ready`, validated 14:11:51Z |
+
+- Container: up since 02:38:40Z, 0 restarts, healthy. Database integrity ok; 620 checks and 1,106
+  refreshes, the stop's counts plus today's activity.
+- Nightly copy: the scheduled run at 09:15:02Z wrote `data-20261130T091501Z.tar`, 21,125,120
+  bytes, mode 600; two copies kept.
+- No verified price yet: both bookings with checks are sold out for their dates, as on the VPS.
+
+### Finding: the liveness schedule barely runs
+
+GitHub ran `home-server-liveness.yml` on its schedule **once** between the merge (02:19Z) and
+14:40Z: at 11:54:49Z, successful, no change of state. A `*/5` schedule should have run about 140
+times. GitHub runs schedules best-effort and drops runs under load, so this alert would most
+likely have missed a real outage today. The workflow, its state handling and the messages are
+proven by the hand runs; the trigger is not reliable. Recorded against US-277 for the owner to
+choose a trigger that is.
 
 ## Rollback
 
@@ -74,8 +97,8 @@ unchanged. The liveness workflow would then alert, because it watches the home a
 
 ## Follow-up
 
-- After 08:42Z and 09:15Z (first nightly run): read user 3's slot and session, the nightly copy;
-  after 14:09Z all three users. Then set this record to `live`, close bolt 119.
+- Done 2026-11-30T14:40Z: scheduled read-back above; bolt 119 closed.
+- A reliable trigger for the liveness alert (finding above): needs the owner's choice.
 - By 2026-12-14: owner cancels the VPS; record the date here.
 - Bolt 116 (host) stays open for the seven-day soak (read on or after 2026-12-06), the
   power-return test and removing the throwaway `whoami` service.

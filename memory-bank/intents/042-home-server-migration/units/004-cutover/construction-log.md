@@ -2,7 +2,7 @@
 unit: 004-cutover
 intent: 042-home-server-migration
 created: "2026-11-30T02:18:19Z"
-last_updated: "2026-11-30T02:53:29Z"
+last_updated: "2026-11-30T14:40:58Z"
 ---
 
 # Construction Log: 004-cutover
@@ -36,6 +36,8 @@ last_updated: "2026-11-30T02:53:29Z"
 | 2026-11-30T02:23:01Z | 119-cutover | vps-stopped | Through the operations agent: VPS daemon stopped in 28 s, exit 0, stays stopped |
 | 2026-11-30T02:23:46Z | 119-cutover | home-live | Final copy into an empty volume, read back identical; live `.env` and `config.toml`; public door opened; home daemon started on `arm64-a4e8ef1`, replaced by `arm64-098e33c` at 02:38:40Z |
 | 2026-11-30T02:53:29Z | 119-cutover | read-back | Owner `/bookings`, `/checknow`, `/connect` through the public door, and messages delivered; counts match. Pending: the first scheduled slot (08:42:51Z) and each user's session after their first check at home. Release record `098e33c-home-server-cutover.md`. Bolt stays open until then |
+| 2026-11-30T14:40:58Z | 119-cutover | scheduled-read-back | Through the operations agent: the first scheduled slots at home completed for all three users (08:42:51Z, 13:03:36Z, 14:09:53Z); refreshes complete with the same reservation counts as on the VPS; all sessions `ready` and validated from home; nobody must reconnect; first scheduled nightly copy written 09:15:02Z. Release record set to `live` |
+| 2026-11-30T14:40:58Z | 119-cutover | completed | Walkthroughs written; the VPS stays stopped until the owner cancels it after 2026-12-14. Closed with `bolt-complete.cjs` |
 
 ## Execution Summary
 

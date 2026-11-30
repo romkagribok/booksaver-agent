@@ -989,5 +989,5 @@ Move BookSaver production from the VPS to the owner's home server.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-278` | BookSaver is rehearsed at home on a copy of production | Home server | Planned | `004-cutover/stories/001-rehearsal-on-a-copy.md` |
-| `US-279` | Production moves home with the VPS held as rollback | Home server | Planned | `004-cutover/stories/002-cutover-with-rollback.md` |
+| `US-278` | BookSaver is rehearsed at home on a copy of production | Home server | Complete | `004-cutover/stories/001-rehearsal-on-a-copy.md` |
+| `US-279` | Production moves home with the VPS held as rollback | Home server | Complete | `004-cutover/stories/002-cutover-with-rollback.md` |
