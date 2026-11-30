@@ -59,7 +59,8 @@ def classify_account_response(
     ):
         return retry
     media = normalized.get("content-type", "").split(";", 1)[0].strip().casefold()
-    if status == 302 and media == "text/html":
+    # The origin sends the sign-in redirect with no content-type; the edge sends text/html.
+    if status == 302 and media in ("", "text/html"):
         try:
             target = urlsplit(urljoin(ACCOUNT_PROBE_URL, normalized.get("location", "")))
             if (target.scheme == "https" and target.hostname == "account.booking.com"
