@@ -1,7 +1,10 @@
 """Write a consistent tar of BookSaver's data directory to stdout.
 
-Run inside the production container, so it needs nothing beyond the standard library:
+Run inside the production container, so it needs nothing beyond the standard library. Extract
+into an empty volume only: extracting over an older copy keeps files production has deleted
+since, such as a session a user removed.
 
+    ssh homeserver 'cd /opt/srv/booksaver && docker compose down -v'
     ssh <vps> 'docker exec -i booksaver python -' < deploy/home-server/export_data.py \
       | ssh homeserver 'cd /opt/srv/booksaver && \
           docker compose run --rm --no-deps -T --entrypoint tar booksaver -C /data -xf -'

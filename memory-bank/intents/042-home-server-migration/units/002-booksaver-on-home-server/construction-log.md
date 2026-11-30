@@ -2,7 +2,7 @@
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 created: "2026-11-29T22:48:59Z"
-last_updated: "2026-11-30T01:18:03Z"
+last_updated: "2026-11-30T01:22:11Z"
 ---
 
 # Construction Log: 002-booksaver-on-home-server
@@ -46,6 +46,7 @@ last_updated: "2026-11-30T01:18:03Z"
 | 2026-11-30T00:46:48Z | 117-booksaver-on-home-server | check-passed | Through the operations agent: `arm64-a4e8ef1` built at home (suite in the image 2638 passed) and the probe rerun. Session verified, reservations refresh `observed` with 3 accepted in 82 seconds, price run read 15 rooms and 15 rates with 17 model calls; verdict `no_equivalent_offer`, identical to production's for this booking. A verified price was not obtained because the owner's only active booking is sold out for its dates, in production too. Recorded in `deployment/verification-arm64-a4e8ef1.md` |
 | 2026-11-30T00:47:19Z | 117-booksaver-on-home-server | cars-probe | Anonymous, in the application's mobile Chromium. VPS: 405 with `x-amzn-waf-action: captcha` on both URLs. Home: 200 and no challenge on both; the search page shows the place and dates and then an error where results belong, cause not established. No challenge was attempted anywhere |
 | 2026-11-30T01:18:03Z | 117-booksaver-on-home-server | production-read-back | The owner's next scheduled check on the VPS ran at 01:16:05Z, after the two signed-in runs from the home address: reservations refresh `complete`, 3 accepted in 79 seconds, verdict `no_equivalent_offer` as before. Using the same saved session from the home address did not sign production out. Codex review of `e37e9ef`: no findings |
+| 2026-11-30T01:22:11Z | 117-booksaver-on-home-server | review-fix | Codex on `e6ed743`, P2: the runbook's refresh command extracted a new copy over the old volume, which would keep a session file that a user had deleted in production since the first copy. The refresh now removes the volume first (`docker compose down -v`), in the runbook and in the script's own instructions. The copy made on 2026-11-30 went into a new volume, so it holds nothing stale |
 
 ## Execution Summary
 

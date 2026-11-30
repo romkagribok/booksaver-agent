@@ -232,10 +232,16 @@ SQLite goes through the backup API, so production keeps running; the stream pass
 Mac's memory only:
 
 ```bash
+# Always into an empty volume. Extracting over the old copy would keep files production has
+# since deleted, such as a session a user removed.
+ssh homeserver 'cd /opt/srv/booksaver && docker compose down -v'
 ssh booksaver 'docker exec -i booksaver python -' < deploy/home-server/export_data.py \
   | ssh homeserver 'cd /opt/srv/booksaver && \
       docker compose run --rm --no-deps -T --entrypoint tar booksaver -C /data -xf -'
 ```
+
+`down -v` deletes the volume `booksaver_booksaver-data`; `.env` and `config.toml` are files beside
+the Compose file and stay. Never run it once this server is production.
 
 Afterwards compare `pragma integrity_check`, row counts and the SHA-256 of the files in
 `booking_sessions/` on both sides.
