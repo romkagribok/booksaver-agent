@@ -31,7 +31,7 @@ alert and a staged cutover.
 |--------|-------|
 | Functional Requirements | 11 |
 | Units | 4 |
-| Stories | 9 |
+| Stories | 10 |
 | Bolts Planned | 4 |
 
 ## Host work done before this intent was written
@@ -67,6 +67,7 @@ runbook.
 | 2026-11-29 | No fixed LAN address on the router | The `.local` name and the tailnet name already find the server | Engineering |
 | 2026-11-29 | Four units, one simple bolt each | Host, application, safety nets and cutover can each be verified on their own | Engineering |
 | 2026-11-29 | Backups, the rehearsal copy and the cutover copy are the whole `/data` volume, not only the database | Encrypted sessions are files in `/data/booking_sessions/`, outside SQLite; without them every user's session reads as missing | Engineering, from the Codex review of PR #129 |
+| 2026-11-30 | US-280 added to unit 002 and bolt 117: accept the sign-out redirect without a `content-type` header | The rehearsal showed the home address gets a plain 302 from `nginx` with no `content-type`, where the classifiers demand `text/html`; without it no session can be verified at home. US-274 excludes changes to check behaviour, so this is its own story | Engineering, under the standing waiver |
 | 2026-11-29 | Clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4; the open questions that remain are listed in the requirements with the bolt that needs each answer | Owner standing waiver |
 
 ## Scope Changes
@@ -75,6 +76,7 @@ runbook.
 |------|--------|--------|--------|
 | 2026-11-29 | A Linux install on the MacBook was dropped | Apple Silicon | Containers run in a Linux VM; the image is rebuilt for ARM64 (FR-5) |
 | 2026-11-29 | Docker Desktop replaced by Colima | Owner's choice before installation | FR-3, constraints, assumptions, US-273 and bolt 116's plan reworded; no unit, story or bolt added or removed |
+| 2026-11-30 | One story added (US-280), code change in the session classifiers | Found by the rehearsal on the home address | Bolt 117 grows by one story; no unit or bolt added |
 
 ## Ready for Construction
 

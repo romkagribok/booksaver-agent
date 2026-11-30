@@ -78,6 +78,33 @@ US-275, step 2: BookSaver's login behind the public door
 
 Runbook: the two doors, the Funnel and Serve commands, the build command, and BookSaver's section.
 
+### Amendment, 2026-11-30: one story added, and how the check is run
+
+Found by the rehearsal, recorded in the construction log.
+
+US-280: the sign-out answer as served at home
+- From the home address a cookie-less request for `secure.booking.com/myaccount.html` gets a 302
+  to `account.booking.com/auth/oauth2` from `nginx` with an empty body and no `content-type`
+  header. From the VPS the same request gets the edge's 202 pending answer.
+- `classify_account_response` (`infrastructure/browser/session_maintenance.py`) and
+  `_classify_response` (`infrastructure/remote_auth/network_session.py`) accept that redirect
+  only with `content-type: text/html`. Both additionally accept an absent `content-type`. Target
+  host, path and every other rule are unchanged, and any other media type is still refused.
+- Tests for both classifiers: absent header is signed out; a wrong media type is not.
+- Rebuild the image at home from the merged commit and rerun the check.
+
+How the signed-in check is run
+- The daemon is not started on the copy in this bolt. Its scheduler would check every user's
+  bookings from the home address, and the owner approved a check of their own booking only.
+- The check is `scripts/price_check_probe.py`, which ships in the image: it enters through the
+  same method as `/checknow`, works on its own clone of the data, sends nothing, and refuses a
+  booking that is not the owner's.
+- `[remote_auth]` is off in the copy's configuration for now, because the configuration refuses
+  remote login with the Telegram bot off. US-275's login therefore needs a bot the home copy can
+  poll without colliding with production: a decision for the owner, asked before that step.
+- The home `.env` carries a placeholder instead of the bot token, so the copy cannot poll or
+  send with production's token even by mistake. The real token goes in at cutover (bolt 119).
+
 ### Dependencies
 
 - The owner for: approving Funnel in the Tailscale admin console, the phone tests, the `/connect`
@@ -102,4 +129,6 @@ the bolt is abandoned. With the Telegram section disabled the home copy cannot p
       is recorded.
 - [ ] US-275: a `/connect` login completes from a phone on mobile data; the Caddy configuration
       has no access log; `docker ps` and `lsof` show nothing published beyond loopback.
+- [ ] US-280: both classifiers read the home sign-out answer; the owner's saved session gets past
+      verification at home.
 - [ ] The runbook covers the two doors and BookSaver.
