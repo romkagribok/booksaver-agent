@@ -253,6 +253,40 @@ What Booking.com looks like from here (2026-11-30): the account page answers a c
 request with a plain redirect to sign-in and no bot challenge, where the VPS gets a challenge;
 `cars.booking.com` answers 200, where the VPS gets a CAPTCHA.
 
+### Nightly copy
+
+`~/booksaver-backups/data-<UTC time>.tar`, one a night at 04:15 local time, newest 14 kept, made
+by `/opt/srv/booksaver/nightly-copy.sh` (from `deploy/home-server/`) through the LaunchAgent
+`sh.booksaver.nightly-copy`. Log: `~/booksaver-backups/nightly-copy.log`. The copies are outside
+the Colima VM, so they survive `docker compose down -v` and a broken VM disk, not the laptop.
+
+Install or update:
+
+```bash
+cp deploy/home-server/{nightly-copy.sh,export_data.py} /opt/srv/booksaver/   # from the admin Mac: scp
+cp deploy/home-server/sh.booksaver.nightly-copy.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.booksaver.nightly-copy.plist
+launchctl kickstart gui/$(id -u)/sh.booksaver.nightly-copy                   # one copy now
+```
+
+Restore one (this replaces production's data, so stop and think first):
+
+```bash
+cd /opt/srv/booksaver && docker compose down -v
+docker compose run --rm --no-deps -T --entrypoint tar booksaver -C /data -xf - < ~/booksaver-backups/data-<time>.tar
+docker compose up -d
+```
+
+### Liveness alert
+
+`.github/workflows/home-server-liveness.yml` in the repository asks
+`https://homeserver.tail13d739.ts.net/healthz` every five minutes from GitHub. On a change the
+BookSaver bot sends the owner `ALERT:` or `RECOVERED:`. It needs the repository secrets
+`BOOKSAVER_TELEGRAM_BOT_TOKEN` and `BOOKSAVER_ALERT_CHAT_ID`; change the first when the bot token
+changes. Run it by hand from the repository's Actions tab ("Run workflow"). GitHub turns off
+scheduled workflows after 60 days without repository activity and emails the owner first; turn it
+back on from the same tab. It does not notice a scheduler stuck inside a running process.
+
 ## 6. Updates
 
 | What | How | Restart needed |
