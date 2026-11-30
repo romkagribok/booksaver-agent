@@ -2,7 +2,7 @@
 unit: 001-home-server-host
 intent: 042-home-server-migration
 created: "2026-11-29T20:35:43Z"
-last_updated: "2026-11-29T22:49:40Z"
+last_updated: "2026-11-30T14:53:25Z"
 ---
 
 # Construction Log: 001-home-server-host
@@ -44,6 +44,7 @@ last_updated: "2026-11-29T22:49:40Z"
 | 2026-11-29T22:45:45Z | 116-home-server-host | restart-test | Unclean restart by the owner (power button held until off, then on, lid closed). Booted 17:40:12 EST; the owner's check three minutes later showed both containers up and Caddy answering; read back at 2026-11-29T22:45:32Z: Colima running, not broken, containers up 4 minutes. The "Broken" state from Colima's FAQ did not occur. The unified log returned no "Previous shutdown cause" line, so that the power-off was hard is the owner's report |
 | 2026-11-29T22:48:39Z | 116-home-server-host | tailnet-serve | Not listed in the plan, added under FR-4 (a service is reachable only over the tailnet): the owner ran `tailscale serve --bg 8080` and enabled HTTPS certificates for the tailnet. Read back from the owner's Mac: `https://homeserver.tail13d739.ts.net/whoami/` answers 200 with a valid certificate from 100.108.173.83, `tailscale serve status` says tailnet only, and a WebSocket upgrade on `/whoami/echo` returns 101 through Serve and Caddy |
 | 2026-11-29T22:48:59Z | 116-home-server-host | implement-work-done | Everything in the plan that can be done today is done. Open: the accessory setting (owner to confirm), the power-return test, the seven-day soak read on or after 2026-12-06, the walkthroughs. The bolt stays in the implement stage until then |
+| 2026-11-30T14:53:25Z | 116-home-server-host | power-return-and-cleanup | Owner reports the power-return test done (2026-11-30). Read back: last boot 2026-11-29 17:40 local on AC power, no boot since. Through the operations agent: the throwaway `whoami` service, its Caddy route and image removed; Caddy restarted; BookSaver's `/healthz` still answers `ok` from outside. Remaining before closing: the seven-day soak reading on or after 2026-12-06 |
 
 ## Execution Summary
 
