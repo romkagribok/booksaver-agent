@@ -110,51 +110,63 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Priority**: Must
 - **Related Stories**: US-275
 
-### FR-7: Encrypted off-site backup with a proven restore
-- **Description**: Every night a copy of the whole `/data` volume, `.env` and `config.toml` is
-  encrypted on the server and stored somewhere outside the house. The SQLite database inside it is
-  taken with the SQLite backup API, not a file copy. The volume also holds what is not in SQLite:
-  each user's encrypted Booking.com session (`/data/booking_sessions/`) and the persisted schedule
-  slots. The encryption key is not stored with the backups.
-- **Acceptance Criteria**: Backups exist for three consecutive nights; a restore drill into a
-  fresh volume yields a database that opens at the production schema version with the same row
-  counts for users, bookings and check history, and every session file present in production is
-  present in the restore and decrypts with the restored `BOOKSAVER_SECRET_KEY`; the newest backup
-  is at most 26 hours old.
+### FR-7: Nightly copy on the server's own disk
+- **Description**: Every night a copy of the whole `/data` volume is written to the host's own
+  disk, outside the Colima VM: the SQLite database through the backup API, and every other file
+  including the encrypted session files. Fourteen copies are kept. Amended 2026-11-30 by the
+  owner: no off-site copy and no encryption service. Bookings come back from Booking.com and a
+  lost session means the user connects again; the realistic risks are a mistaken command, a bad
+  update or a corrupted VM disk, which a copy outside the VM covers. A dead or stolen laptop
+  loses the user list, invite codes, check history and consent records; the owner accepts that.
+- **Acceptance Criteria**: A copy exists after the first night and is at most 26 hours old
+  afterwards; one copy extracted into a scratch volume opens with `integrity_check` `ok` and the
+  same counts of users and bookings as production at that time; copies are mode 600 in a mode 700
+  directory; no more than 14 are kept.
 - **Priority**: Must
 - **Related Stories**: US-276
 
 ### FR-8: The owner is told when the server goes dark
-- **Description**: A monitor outside the house expects a signal from the server at a fixed
-  interval and alerts the owner through a channel that does not depend on the server when the
-  signal stops. The signal is sent only while BookSaver's heartbeat file is fresh.
-- **Acceptance Criteria**: Stopping the BookSaver container, and separately disconnecting the
-  server from the network, each produce an alert to the owner within 30 minutes; restoring it
-  clears the alert.
+- **Description**: A scheduled GitHub Actions workflow in this repository requests the public
+  `https://homeserver.tail13d739.ts.net/healthz` every five minutes. When the answer changes from
+  healthy to unhealthy, the BookSaver bot sends the owner a message starting `ALERT:`; when it
+  changes back, a message starting `RECOVERED:`. Amended 2026-11-30 by the owner: the alert comes
+  through the BookSaver bot and not from the VPS, which will be cancelled. Sending a message does
+  not conflict with the home daemon's polling of the same bot.
+- **Acceptance Criteria**: With the public door closed or the BookSaver container stopped, a run
+  of the workflow sends `ALERT:`; with it back, the next run sends `RECOVERED:`; a run that sees
+  the same state as the previous run sends nothing.
+- **Known limit**: `/healthz` is answered by the login gateway inside the BookSaver process. It
+  proves the machine, its network, Tailscale, Colima, Caddy and the process are up; it does not
+  prove the scheduler is making progress. GitHub may run scheduled workflows late under load, and
+  disables them in a repository with no activity for 60 days.
 - **Priority**: Must
 - **Related Stories**: US-277
 
 ### FR-9: Rehearsal on a copy of production
 - **Description**: Before cutover, BookSaver runs at home on a copy of the production `/data`
   volume (database and encrypted session files) with the same `BOOKSAVER_SECRET_KEY`, with the
-  Telegram poller and all notifications off, while the VPS stays in production. The
-  rehearsal shows whether each user's saved Booking.com session survives the change of address.
-- **Acceptance Criteria**: At no time do two daemons poll the same bot token; a scheduled-style
-  check for each user with an active booking ends in a verified price or a recorded reason; the
-  session status of every user after the rehearsal is recorded; users who will need to log in
-  again are known before cutover.
+  Telegram poller and all notifications off, while the VPS stays in production.
+- **Acceptance Criteria**: At no time do two daemons poll the same bot token; a signed-in check
+  from the home address ends in a verified price or a recorded reason.
+- **Amended 2026-11-30**: the rehearsal is what bolt 117 ran (the owner's booking, the same
+  verdict as production, production's session unaffected). Checks of other users' sessions from
+  home before cutover are dropped: the check tool refuses other users' bookings, and the owner
+  chose to move today. Their sessions are tested by their first scheduled check at home, and
+  FR-10 compares each user's session status before and after.
 - **Priority**: Must
 - **Related Stories**: US-278
 
 ### FR-10: Cutover with the VPS as rollback
-- **Description**: The VPS daemon is stopped, a final backup of the whole `/data` volume is
-  restored at home, the home daemon starts, and production is read back. The VPS stays stopped and intact for 14 days. Rolling back
-  is: stop the home daemon, restore its latest backup on the VPS, start the VPS daemon.
+- **Description**: The VPS daemon is stopped, a final copy of the whole `/data` volume is taken
+  into an empty volume at home, the home daemon starts, and production is read back. The VPS
+  container stays stopped with its volume intact for 14 days. Rolling back is: stop the home
+  daemon, start the VPS container on its untouched data (anything recorded at home after the
+  cutover is lost).
 - **Acceptance Criteria**: The release record shows the VPS container stopped before the home
   container started; the read-back shows a completed scheduled slot, a delivered message and a
-  `/connect` login at home, and each user's session status equals its status on the VPS before the
-  stop; the rollback steps are written and were exercised once on a copy;
-  after 14 days the owner's decision on the VPS is recorded.
+  `/connect` login at home, and each user's session status after their first check at home is
+  recorded against their status on the VPS before the stop; after 14 days the owner's decision on
+  the VPS is recorded.
 - **Priority**: Must
 - **Related Stories**: US-279
 
@@ -240,9 +252,9 @@ rollback. Car-rental checks themselves are a separate intent.
 
 | Question | Owner | Due Date | Resolution |
 |----------|-------|----------|------------|
-| Where do encrypted backups go? | Owner | Before bolt 118 | Pending |
-| Which outside monitor sends the liveness alert, and to what channel? | Owner | Before bolt 118 | Pending |
+| Where do encrypted backups go? | Owner | Before bolt 118 | 2026-11-30: nightly copy on the server's own disk, no off-site copy (FR-7) |
+| Which outside monitor sends the liveness alert, and to what channel? | Owner | Before bolt 118 | 2026-11-30: a scheduled GitHub Actions workflow, through the BookSaver bot to the owner; not the VPS (FR-8) |
 | Can the router isolate the server from the home network? | Owner | During bolt 116 | Pending |
 | Keep, shrink or cancel the VPS after the 14 days? | Owner | End of the rollback window | Pending |
-| Does the home address pass `cars.booking.com` for automation? | Engineering | During bolt 117 | Pending |
+| Does the home address pass `cars.booking.com` for automation? | Engineering | During bolt 117 | 2026-11-30: 200 and no challenge from home, CAPTCHA from the VPS; whether results load is for issue #1 |
 | Does the machine start by itself when power returns after the battery empties with the lid closed? | Engineering | During bolt 116 | Pending |

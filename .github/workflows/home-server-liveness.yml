@@ -1,0 +1,60 @@
+# Tells the owner through the BookSaver bot when the home server stops answering (intent 042, FR-8).
+# Runs outside the house on purpose: a machine that is down cannot report itself.
+name: Home server liveness
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: home-server-liveness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restore the previous state
+        uses: actions/cache/restore@v4
+        with:
+          path: liveness-state
+          key: liveness-state-${{ github.run_id }}
+          restore-keys: liveness-state-
+
+      - name: Check the home server and message the owner on a change
+        env:
+          BOT_TOKEN: ${{ secrets.BOOKSAVER_TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.BOOKSAVER_ALERT_CHAT_ID }}
+          URL: https://homeserver.tail13d739.ts.net/healthz
+        run: |
+          previous=$(cat liveness-state 2>/dev/null || echo up)
+          current=down
+          for attempt in 1 2 3; do
+            if [ "$(curl -sS -m 15 "$URL" 2>/dev/null)" = "ok" ]; then current=up; break; fi
+            [ "$attempt" = 3 ] || sleep 20
+          done
+          echo "previous=$previous current=$current"
+          now=$(date -u +"%Y-%m-%d %H:%M UTC")
+          message=""
+          if [ "$previous" = up ] && [ "$current" = down ]; then
+            message="ALERT: the BookSaver home server has stopped answering ($now). No checks or logins until it is back."
+          elif [ "$previous" = down ] && [ "$current" = up ]; then
+            message="RECOVERED: the BookSaver home server answers again ($now)."
+          fi
+          if [ -n "$message" ]; then
+            # A failed send fails the run before the state is saved, so the next run tries again.
+            curl -fsS -m 15 -o /dev/null "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${message}"
+          fi
+          echo "$current" > liveness-state
+
+      - name: Save the state
+        uses: actions/cache/save@v4
+        with:
+          path: liveness-state
+          key: liveness-state-${{ github.run_id }}

@@ -9,25 +9,31 @@ assigned_bolt: 118-backup-and-liveness
 implemented: false
 ---
 
-# Story: US-276 A lost or dead laptop loses at most a day of data
+# Story: US-276 A bad command or a dead VM disk loses at most a day of data
 
 ## User Story
 
 **As** the owner
-**I want** an encrypted backup taken every night and stored outside my house
-**So that** theft, fire or a dead disk does not end the service or expose my users
+**I want** a copy of BookSaver's data taken every night onto the Mac's own disk
+**So that** a mistaken command, a bad update or a corrupted VM disk does not cost users their history
 
 ## Acceptance Criteria
 
-- [ ] **Given** three consecutive nights, **When** the off-site store is listed, **Then** it holds three archives and the newest is at most 26 hours old.
-- [ ] **Given** an archive, **When** it is read without the key, **Then** it is not readable.
-- [ ] **Given** the newest archive and the key, **When** it is restored into a fresh volume, **Then** the database opens at the production schema version with the same row counts for users, bookings and check history.
-- [ ] **Given** the same restore, **When** `/data/booking_sessions/` is compared with production, **Then** every session file is present and decrypts with the restored `BOOKSAVER_SECRET_KEY`.
-- [ ] **Given** the backup job fails, **When** the next liveness signal is due, **Then** the owner learns of it (through US-277 or a direct message).
+- [ ] **Given** the first night has passed, **When** the copy directory is listed, **Then** it holds a copy at most 26 hours old.
+- [ ] **Given** a copy, **When** it is extracted into a scratch volume, **Then** the database's `integrity_check` is `ok` and its counts of users and bookings match production at that time, and the session files are present.
+- [ ] **Given** the copy directory, **When** its permissions are read, **Then** it is mode 700 and each copy mode 600.
+- [ ] **Given** more than 14 copies, **When** the job runs, **Then** the oldest are deleted.
 
 ## Technical Notes
 
-The archive is the whole `/data` volume, as in VPS runbook section 7: sessions live in `/data/booking_sessions/user-<id>-booking-com.session`, outside SQLite, and a restore without them leaves every user's session missing. The database file in the archive comes from the SQLite backup API inside the container. The encryption key is kept in the owner's password manager, not beside the archives. Destination is the owner's decision (open question). This amends VPS runbook section 7, which forbids copying backups to a third-party host: an encrypted copy is the exception.
+Amended 2026-11-30 by the owner: no off-site copy, no encryption service, no restore drill
+beyond the extraction above. The file keeps its original name. The copy is made by
+`deploy/home-server/export_data.py` through `docker compose exec` in the running container, so
+SQLite goes through the backup API. It lands in the host user's home directory, outside the
+Colima VM, so it survives `docker compose down -v` and a broken VM disk; it does not survive the
+laptop. The database inside is not encrypted, like the volume it copies; FileVault is off on this
+machine (bolt 116 decision), so the copy adds no new exposure. `BOOKSAVER_SECRET_KEY` should be
+kept in the owner's password manager: without it every saved session is unreadable.
 
 ## Dependencies
 
@@ -41,8 +47,8 @@ The archive is the whole `/data` volume, as in VPS runbook section 7: sessions l
 
 | Scenario | Expected Behavior |
 |----------|-------------------|
-| The off-site store is unreachable | The archive stays local, the job reports failure, the next night retries |
-| The key is lost | Backups are unreadable; the runbook says where the key lives and that it is checked at each restore drill |
+| BookSaver is not running at copy time | The job fails, writes nothing, and the next night retries |
+| The disk fills | The job fails; 14 copies of about 25 MB each make this unlikely |
 
 ## Out of Scope
 

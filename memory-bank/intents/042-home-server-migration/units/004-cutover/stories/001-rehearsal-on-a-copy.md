@@ -20,9 +20,12 @@ implemented: false
 ## Acceptance Criteria
 
 - [ ] **Given** the rehearsal, **When** it runs, **Then** the Telegram poller and all notifications are off at home and the VPS remains the only poller.
-- [ ] **Given** each user with an active booking, **When** a check runs at home, **Then** it ends in a verified price or a recorded reason.
-- [ ] **Given** the rehearsal has finished, **When** session status is read, **Then** every user's status is recorded and users who must log in again are listed.
-- [ ] **Given** the rollback steps, **When** they are run on a copy, **Then** a home backup restores and starts on the VPS image.
+- [ ] **Given** the owner's active booking, **When** a check runs at home, **Then** it ends in a verified price or a recorded reason.
+
+Amended 2026-11-30: checks of other users' bookings from home before cutover and a rollback
+exercise on a copy are dropped by the owner's choice to move today. Other users' sessions are
+tested by their first scheduled check after cutover (US-279). Rollback is starting the stopped
+VPS container, which needs no restore.
 
 ## Technical Notes
 

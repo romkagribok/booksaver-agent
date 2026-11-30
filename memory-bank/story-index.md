@@ -981,7 +981,7 @@ Move BookSaver production from the VPS to the owner's home server.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-276` | A lost or dead laptop loses at most a day of data | Home server | Planned | `003-backup-and-liveness/stories/001-encrypted-off-site-backup.md` |
+| `US-276` | A bad command or a dead VM disk loses at most a day of data | Home server | Planned | `003-backup-and-liveness/stories/001-encrypted-off-site-backup.md` |
 | `US-277` | The owner is alerted when the server goes dark | Home server | Planned | `003-backup-and-liveness/stories/002-alert-when-dark.md` |
 
 ### 004-cutover
