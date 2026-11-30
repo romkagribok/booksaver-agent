@@ -30,11 +30,11 @@ can be verified, and every refresh ends `provider_failure` before a page is read
 
 ## Acceptance Criteria
 
-- [ ] **Given** a 302 to `https://account.booking.com/auth/oauth2` with no `content-type` header, **When** the saved-session check classifies it, **Then** the result is signed out.
-- [ ] **Given** the same response, **When** the login verifier classifies it, **Then** the result is signed out and the recorded media class is `missing`.
-- [ ] **Given** that redirect with any other `content-type` (for example `application/json`), **When** either classifier reads it, **Then** it is not signed out, as today.
-- [ ] **Given** a 302 to any other host or path, with or without `content-type`, **When** either classifier reads it, **Then** it is not signed out, as today.
-- [ ] **Given** the rebuilt image at home and a copy of production data, **When** the owner's saved session is checked, **Then** the refresh gets past session verification.
+- [x] **Given** a 302 to `https://account.booking.com/auth/oauth2` with no `content-type` header, **When** the saved-session check classifies it, **Then** the result is signed out.
+- [x] **Given** the same response, **When** the login verifier classifies it, **Then** the result is signed out and the recorded media class is `missing`.
+- [x] **Given** that redirect with any other `content-type` (for example `application/json`), **When** either classifier reads it, **Then** it is not signed out, as today.
+- [x] **Given** a 302 to any other host or path, with or without `content-type`, **When** either classifier reads it, **Then** it is not signed out, as today.
+- [x] **Given** the rebuilt image at home and a copy of production data, **When** the owner's saved session is checked, **Then** the refresh gets past session verification.
 
 ## Technical Notes
 

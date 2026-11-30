@@ -102,6 +102,8 @@ How the signed-in check is run
 - `[remote_auth]` is off in the copy's configuration for now, because the configuration refuses
   remote login with the Telegram bot off. US-275's login therefore needs a bot the home copy can
   poll without colliding with production: a decision for the owner, asked before that step.
+- The data copy is made with `deploy/home-server/export_data.py`, kept in the repository with a
+  test because the cutover (bolt 119) takes the same copy again.
 - The home `.env` carries a placeholder instead of the bot token, so the copy cannot poll or
   send with production's token even by mistake. The real token goes in at cutover (bolt 119).
 

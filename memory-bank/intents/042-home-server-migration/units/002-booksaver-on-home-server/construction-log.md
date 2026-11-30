@@ -2,7 +2,7 @@
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 created: "2026-11-29T22:48:59Z"
-last_updated: "2026-11-30T00:41:15Z"
+last_updated: "2026-11-30T00:50:36Z"
 ---
 
 # Construction Log: 002-booksaver-on-home-server
@@ -42,6 +42,9 @@ last_updated: "2026-11-30T00:41:15Z"
 | 2026-11-30T00:36:56Z | 117-booksaver-on-home-server | data-copied | Owner go-ahead 2026-11-29 ("Proceed"). Through the operations agent: `compose.yml`, `.env` and `config.toml` placed in `/opt/srv/booksaver` (mode 700; the two secret-bearing files 600). The `.env` has a placeholder for the bot token and no `BOOKSAVER_AUTH_DOMAIN`; `config.toml` has `[telegram_bot]` and `[remote_auth]` off and `public_url` set to the Funnel address. The `/data` volume was streamed VPS to home over SSH through the owner's Mac without touching its disk: SQLite through the backup API, then every other file except `booksaver.pid`, `heartbeat` and the bind-mounted `config.toml`. Read back on both sides: integrity `ok`; 3 users, 15 bookings, 288 schedule slots, 24 tables; all four session-directory files identical by SHA-256; 20 snapshots. `booksaver config validate` passes at home. Production was not stopped or changed |
 | 2026-11-30T00:37:51Z | 117-booksaver-on-home-server | check-blocked | `scripts/price_check_probe.py` on the copy, owner's one active booking: accepted, then `unavailable` in 13 seconds with `provider_failure`, no page read and no model call. The daemon was not started, see the plan amendment |
 | 2026-11-30T00:40:10Z | 117-booksaver-on-home-server | cause-found | A cookie-less run of the application's own account probe from both machines, three requests each. VPS: 202, `x-amzn-waf-action: challenge`, CloudFront, classified pending. Home: 302 to `account.booking.com/auth/oauth2`, `nginx`, empty body, no `content-type`, no challenge header; classified retry-later because the classifier demands `text/html` on the redirect. The home address is therefore not challenged on this page, where the VPS is; the application cannot read the cleaner answer. Routed through the master and inception agents: US-280 |
+| 2026-11-30T00:42:30Z | 117-booksaver-on-home-server | fix | Through the construction agent, US-280: both classifiers accept the sign-in redirect with an absent `content-type`; any other media type and any other target are still refused. Six test cases added. Suite on the admin Mac 2637 passed, 1 skipped; `ruff` and `mypy` clean |
+| 2026-11-30T00:46:48Z | 117-booksaver-on-home-server | check-passed | Through the operations agent: `arm64-a4e8ef1` built at home (suite in the image 2638 passed) and the probe rerun. Session verified, reservations refresh `observed` with 3 accepted in 82 seconds, price run read 15 rooms and 15 rates with 17 model calls; verdict `no_equivalent_offer`, identical to production's for this booking. A verified price was not obtained because the owner's only active booking is sold out for its dates, in production too. Recorded in `deployment/verification-arm64-a4e8ef1.md` |
+| 2026-11-30T00:47:19Z | 117-booksaver-on-home-server | cars-probe | Anonymous, in the application's mobile Chromium. VPS: 405 with `x-amzn-waf-action: captcha` on both URLs. Home: 200 and no challenge on both; the search page shows the place and dates and then an error where results belong, cause not established. No challenge was attempted anywhere |
 
 ## Execution Summary
 

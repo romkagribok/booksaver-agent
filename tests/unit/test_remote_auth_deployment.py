@@ -85,3 +85,33 @@ def test_home_server_compose_runs_booksaver_like_the_root_compose() -> None:
     assert service_settings("deploy/home-server/compose.yml") == service_settings(
         "docker-compose.yml"
     )
+
+
+def test_home_server_data_export_carries_database_and_sessions_but_not_process_files(tmp_path):
+    import io
+    import runpy
+    import sqlite3
+    import tarfile
+
+    data = tmp_path / "data"
+    (data / "booking_sessions").mkdir(parents=True)
+    (data / "booking_sessions" / "user-1-booking-com.session").write_bytes(b"encrypted")
+    for name in ("booksaver.pid", "heartbeat", "config.toml"):
+        (data / name).write_text("x")
+    with sqlite3.connect(data / "booksaver.db") as db:
+        db.execute("pragma journal_mode=wal")
+        db.execute("create table t (v)")
+        db.execute("insert into t values (42)")
+
+    out = io.BytesIO()
+    runpy.run_path(str(ROOT / "deploy/home-server/export_data.py"))["export"](str(data), out)
+
+    out.seek(0)
+    restored = tmp_path / "restored"
+    with tarfile.open(fileobj=out) as tar:
+        names = set(tar.getnames())
+        tar.extractall(restored, filter="data")
+    assert "booking_sessions/user-1-booking-com.session" in names
+    assert not names & {"booksaver.pid", "heartbeat", "config.toml", "booksaver.db-wal"}
+    with sqlite3.connect(restored / "booksaver.db") as db:
+        assert db.execute("select v from t").fetchone() == (42,)

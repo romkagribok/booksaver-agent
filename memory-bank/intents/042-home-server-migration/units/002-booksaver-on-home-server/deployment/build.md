@@ -1,8 +1,9 @@
 ---
-version: arm64-63d3260
-commit: 63d3260
-built: "2026-11-29T23:07:05Z"
+version: arm64-a4e8ef1
+commit: a4e8ef1
+built: "2026-11-30T00:44:38Z"
 created: "2026-11-29T23:09:36Z"
+updated: "2026-11-30T00:50:36Z"
 status: success
 ---
 
@@ -37,3 +38,29 @@ the VPS image.
 - Chromium 151.0.7922.34 launched headless in the same container and loaded a page.
 - Not yet done: a signed-in check against Booking.com from the home address (needs the copy of
   production data), and the car-rental probe.
+
+## Build: arm64-a4e8ef1
+
+Second native build, carrying the US-280 fix. Not deployed to production.
+
+### Artifact
+- **Type**: container
+- **Tag**: `booksaver-agent:arm64-a4e8ef1`, also tagged `latest` on the home server
+- **SHA**: `sha256:7261d9766bb3ba8c3dc51af61768cd789749bacd3285b0ca79356dedbd8c32ef`
+- **Architecture**: `arm64` / `linux`; 723 MB
+
+### Build Environment
+- Same host and builder as above. Source: `git archive a4e8ef1`, the fix commit on the branch
+  `claude/home-server-booksaver-proof` before it was merged. The commits after it on that branch
+  change documents only, so the image's code is what the merge puts on `main`; if the review
+  changes code, the image is rebuilt and this record amended.
+- Kit directory `~/booksaver-releases/arm64-a4e8ef1/`: `build.log`, `suite.log`,
+  `price-probe-diag.out`, `price-probe-diag.err`, `cars-probe.out`.
+
+### Build Log Summary
+- 1 minute 41 seconds (00:42:57Z to 00:44:38Z), exit 0.
+
+### Verification in the image (2026-11-30T00:48:54Z to 00:50:36Z)
+- Suite, run the same way as above: **2638 passed**, 39 warnings, 98 seconds. On the admin Mac
+  the same commit: 2637 passed, 1 skipped; `ruff` clean; `mypy` clean on the two changed files.
+- The signed-in check and the car-rental probe are in `verification-arm64-a4e8ef1.md`.
