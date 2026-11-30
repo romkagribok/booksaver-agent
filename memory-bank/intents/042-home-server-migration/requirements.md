@@ -108,7 +108,7 @@ rollback. Car-rental checks themselves are a separate intent.
   including the streamed browser; the outside port scan of FR-2 is unchanged; the Caddy
   configuration has no access log; a login link sent by the bot carries the new address.
 - **Priority**: Must
-- **Related Stories**: US-275
+- **Related Stories**: US-275, US-281
 
 ### FR-7: Nightly copy on the server's own disk
 - **Description**: Every night a copy of the whole `/data` volume is written to the host's own

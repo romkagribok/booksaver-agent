@@ -41,6 +41,7 @@ Run BookSaver natively on ARM64 on the host and publish its login page through T
 | US-274 | BookSaver runs natively on ARM64 | Must | 117-booksaver-on-home-server |
 | US-275 | Users reach the login page through Funnel and Caddy | Must | 117-booksaver-on-home-server |
 | US-280 | The session check recognises Booking.com's sign-out answer as served at home | Must | 117-booksaver-on-home-server |
+| US-281 | The login page reconnects after the user switches apps | Must | 117-booksaver-on-home-server |
 
 ## Success Criteria
 

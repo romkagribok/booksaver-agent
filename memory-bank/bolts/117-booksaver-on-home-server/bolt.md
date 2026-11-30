@@ -8,6 +8,7 @@ stories:
   - 001-runs-natively-on-arm64
   - 002-login-page-through-funnel
   - 003-session-check-reads-home-signout
+  - 004-login-survives-app-switch
 created: "2026-11-29T20:17:07Z"
 started: "2026-11-29T22:48:59Z"
 completed: null

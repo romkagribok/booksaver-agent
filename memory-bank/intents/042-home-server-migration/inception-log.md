@@ -31,7 +31,7 @@ alert and a staged cutover.
 |--------|-------|
 | Functional Requirements | 11 |
 | Units | 4 |
-| Stories | 10 |
+| Stories | 11 |
 | Bolts Planned | 4 |
 
 ## Host work done before this intent was written
@@ -71,6 +71,7 @@ runbook.
 | 2026-11-30 | Backups: a nightly copy on the server's own disk; no off-site copy, no encryption service | Owner: bookings re-sync from Booking.com and a lost session means reconnecting; the Mac sits at the desk. Engineering added the copy outside the VM against a mistaken command or a corrupted VM disk, and the owner agreed | Owner |
 | 2026-11-30 | Liveness alert through the BookSaver bot from a scheduled GitHub Actions workflow, not from the VPS | Owner will cancel the VPS soon; the repository is public, so scheduled workflows cost nothing | Owner |
 | 2026-11-30 | Cut over today; the rehearsal is what bolt 117 ran; other users' sessions are tested after cutover; rollback is starting the stopped VPS container | Owner: "I would like to have this milestone today"; the VPS stays intact for 14 days, so going back takes minutes | Owner |
+| 2026-11-30 | US-281 added to unit 002 and bolt 117: the login page reconnects after an app switch | Found by the owner during the cutover read-back; the viewer ignored drops that noVNC reports as clean | Engineering, under the standing waiver |
 | 2026-11-29 | Clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4; the open questions that remain are listed in the requirements with the bolt that needs each answer | Owner standing waiver |
 
 ## Scope Changes
