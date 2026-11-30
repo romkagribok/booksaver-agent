@@ -52,6 +52,13 @@ No challenge was met at home, and none was attempted on the VPS. Whether the res
 loads in this browser is not established: the query was written from the spike's notes, and a
 missing parameter and a refusal look the same from here. That question belongs to issue #1.
 
+### Production after these runs
+
+- ✅ **The owner's session on the VPS still works.** The next scheduled check there ran at
+  01:16:05Z: reservations refresh `complete`, 3 accepted in 79 seconds, the same verdict as
+  before. Two signed-in runs from the home address with a copy of the session did not sign
+  production out. One user and one day; it does not show how long two addresses can share a session.
+
 ### Not verified
 
 - **A verified price.** The owner has one active booking and its property is sold out for the
@@ -59,8 +66,6 @@ missing parameter and a refusal look the same from here. That question belongs t
   that the home server reaches the same verdict as production. A priced check waits for a
   booking with availability or for the rehearsal in bolt 119.
 - **Other users' sessions** from the home address: not used, by the owner's instruction.
-- **The production session after these runs**: the owner's next scheduled check on the VPS is
-  planned for 2026-11-30T01:16Z; its result is added to the construction log.
 - **The login through the public door** (US-275): not started, see the construction log.
 
 ### Conclusion

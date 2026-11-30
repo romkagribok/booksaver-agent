@@ -2,7 +2,7 @@
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 created: "2026-11-29T22:48:59Z"
-last_updated: "2026-11-30T00:50:36Z"
+last_updated: "2026-11-30T01:18:03Z"
 ---
 
 # Construction Log: 002-booksaver-on-home-server
@@ -45,6 +45,7 @@ last_updated: "2026-11-30T00:50:36Z"
 | 2026-11-30T00:42:30Z | 117-booksaver-on-home-server | fix | Through the construction agent, US-280: both classifiers accept the sign-in redirect with an absent `content-type`; any other media type and any other target are still refused. Six test cases added. Suite on the admin Mac 2637 passed, 1 skipped; `ruff` and `mypy` clean |
 | 2026-11-30T00:46:48Z | 117-booksaver-on-home-server | check-passed | Through the operations agent: `arm64-a4e8ef1` built at home (suite in the image 2638 passed) and the probe rerun. Session verified, reservations refresh `observed` with 3 accepted in 82 seconds, price run read 15 rooms and 15 rates with 17 model calls; verdict `no_equivalent_offer`, identical to production's for this booking. A verified price was not obtained because the owner's only active booking is sold out for its dates, in production too. Recorded in `deployment/verification-arm64-a4e8ef1.md` |
 | 2026-11-30T00:47:19Z | 117-booksaver-on-home-server | cars-probe | Anonymous, in the application's mobile Chromium. VPS: 405 with `x-amzn-waf-action: captcha` on both URLs. Home: 200 and no challenge on both; the search page shows the place and dates and then an error where results belong, cause not established. No challenge was attempted anywhere |
+| 2026-11-30T01:18:03Z | 117-booksaver-on-home-server | production-read-back | The owner's next scheduled check on the VPS ran at 01:16:05Z, after the two signed-in runs from the home address: reservations refresh `complete`, 3 accepted in 79 seconds, verdict `no_equivalent_offer` as before. Using the same saved session from the home address did not sign production out. Codex review of `e37e9ef`: no findings |
 
 ## Execution Summary
 
