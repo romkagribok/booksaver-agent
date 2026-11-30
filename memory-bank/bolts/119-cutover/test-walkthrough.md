@@ -10,7 +10,7 @@ created: "2026-11-30T14:40:58Z"
 |-----------|--------|
 | VPS stopped before home started | 02:23:01Z before 02:23:46Z |
 | Completed scheduled slot at home | Three: 08:42:51Z, 13:03:36Z, 14:09:53Z |
-| Delivered message | `/checknow` result and post-login refresh message to the owner, and the two alert messages, all through the bot from home |
+| Delivered message | `/checknow` result and post-login refresh message to the owner, sent by the daemon at home; the two alert messages went through the same bot from GitHub |
 | `/connect` login at home | 02:43Z, owner, phone on mobile data |
 | Row counts match the stop | Identical at 02:23:30Z |
 | Session status per user, before vs after first check at home | All three `ready` before and after |
