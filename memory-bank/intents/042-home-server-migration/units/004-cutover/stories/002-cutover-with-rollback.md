@@ -2,11 +2,11 @@
 id: 002-cutover-with-rollback
 unit: 004-cutover
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 119-cutover
-implemented: false
+implemented: true
 ---
 
 # Story: US-279 Production moves home with the VPS held as rollback
@@ -19,10 +19,11 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the cutover, **When** the release record is read, **Then** the VPS container was stopped before the home container started.
-- [ ] **Given** the home server is live, **When** production is read back, **Then** a scheduled slot completed, a message was delivered and a `/connect` login succeeded.
-- [ ] **Given** the row counts before and after, **When** they are compared, **Then** users, bookings and check history match the VPS at the stop, and each user's session status after their first check at home is recorded against their status on the VPS before the stop.
+- [x] **Given** the cutover, **When** the release record is read, **Then** the VPS container was stopped before the home container started.
+- [x] **Given** the home server is live, **When** production is read back, **Then** a scheduled slot completed, a message was delivered and a `/connect` login succeeded.
+- [x] **Given** the row counts before and after, **When** they are compared, **Then** users, bookings and check history match the VPS at the stop, and each user's session status after their first check at home is recorded against their status on the VPS before the stop.
 - [ ] **Given** 14 days have passed, **When** the release record is closed, **Then** it holds the owner's decision on the VPS and the VPS runbook is marked superseded.
+  - Decision recorded 2026-11-30 (cancel after the window) and the VPS runbook marked superseded; the cancellation date is added to the release record when it happens.
 
 ## Technical Notes
 

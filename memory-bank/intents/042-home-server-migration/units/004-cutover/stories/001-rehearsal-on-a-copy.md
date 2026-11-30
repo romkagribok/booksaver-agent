@@ -2,11 +2,11 @@
 id: 001-rehearsal-on-a-copy
 unit: 004-cutover
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 119-cutover
-implemented: false
+implemented: true
 ---
 
 # Story: US-278 BookSaver is rehearsed at home on a copy of production
@@ -19,8 +19,8 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the rehearsal, **When** it runs, **Then** the Telegram poller and all notifications are off at home and the VPS remains the only poller.
-- [ ] **Given** the owner's active booking, **When** a check runs at home, **Then** it ends in a verified price or a recorded reason.
+- [x] **Given** the rehearsal, **When** it runs, **Then** the Telegram poller and all notifications are off at home and the VPS remains the only poller.
+- [x] **Given** the owner's active booking, **When** a check runs at home, **Then** it ends in a verified price or a recorded reason.
 
 Amended 2026-11-30: checks of other users' bookings from home before cutover and a rollback
 exercise on a copy are dropped by the owner's choice to move today. Other users' sessions are

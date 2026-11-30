@@ -32,6 +32,10 @@ in the Actions cache. The bot token and the owner's chat ID are repository secre
 a lost connection, Tailscale or Colima stopping and the container stopping all look the same from
 outside and all alert; a scheduler stuck inside a live process does not (see FR-8's known limit).
 
+**Finding 2026-11-30:** the criteria were met by hand runs. GitHub ran the `*/5` schedule once in
+12 hours, so the scheduled trigger is not reliable; see the release record
+`098e33c-home-server-cutover.md`.
+
 ## Dependencies
 
 ### Requires
