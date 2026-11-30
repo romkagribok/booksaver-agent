@@ -2,7 +2,7 @@
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
 phase: construction
-status: in-progress
+status: complete
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-29T20:17:07Z"

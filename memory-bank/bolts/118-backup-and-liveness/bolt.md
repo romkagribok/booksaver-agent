@@ -3,20 +3,28 @@ id: 118-backup-and-liveness
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-encrypted-off-site-backup
   - 002-alert-when-dark
 created: "2026-11-29T20:17:07Z"
 started: "2026-11-30T02:18:19Z"
-completed: null
-current_stage: implement
+completed: "2026-11-30T02:55:35Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-11-30T02:18:19Z"
     artifact: implementation-plan.md
-requires_bolts: [116-home-server-host]
-enables_bolts: [119-cutover]
+  - name: implement
+    completed: "2026-11-30T02:53:29Z"
+    artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-11-30T02:53:29Z"
+    artifact: test-walkthrough.md
+requires_bolts:
+  - 116-home-server-host
+enables_bolts:
+  - 119-cutover
 requires_units: []
 blocks: false
 complexity:

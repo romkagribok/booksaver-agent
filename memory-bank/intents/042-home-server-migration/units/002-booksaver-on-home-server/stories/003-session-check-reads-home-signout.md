@@ -2,11 +2,11 @@
 id: 003-session-check-reads-home-signout
 unit: 002-booksaver-on-home-server
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-30T00:41:15Z"
 assigned_bolt: 117-booksaver-on-home-server
-implemented: false
+implemented: true
 ---
 
 # Story: US-280 The session check recognises Booking.com's sign-out answer as served at home

@@ -2,11 +2,11 @@
 id: 002-alert-when-dark
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 118-backup-and-liveness
-implemented: false
+implemented: true
 ---
 
 # Story: US-277 The owner is alerted when the server goes dark
@@ -19,9 +19,9 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the public `/healthz` does not answer `ok`, **When** the workflow runs after a healthy run, **Then** the owner receives a BookSaver bot message starting `ALERT:`.
-- [ ] **Given** it answers `ok` again, **When** the workflow runs after an unhealthy run, **Then** the owner receives a message starting `RECOVERED:`.
-- [ ] **Given** the state is the same as on the previous run, **When** the workflow runs, **Then** no message is sent.
+- [x] **Given** the public `/healthz` does not answer `ok`, **When** the workflow runs after a healthy run, **Then** the owner receives a BookSaver bot message starting `ALERT:`.
+- [x] **Given** it answers `ok` again, **When** the workflow runs after an unhealthy run, **Then** the owner receives a message starting `RECOVERED:`.
+- [x] **Given** the state is the same as on the previous run, **When** the workflow runs, **Then** no message is sent.
 
 ## Technical Notes
 

@@ -2,11 +2,11 @@
 id: 001-encrypted-off-site-backup
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 118-backup-and-liveness
-implemented: false
+implemented: true
 ---
 
 # Story: US-276 A bad command or a dead VM disk loses at most a day of data
@@ -19,10 +19,10 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the first night has passed, **When** the copy directory is listed, **Then** it holds a copy at most 26 hours old.
-- [ ] **Given** a copy, **When** it is extracted into a scratch volume, **Then** the database's `integrity_check` is `ok` and its counts of users and bookings match production at that time, and the session files are present.
-- [ ] **Given** the copy directory, **When** its permissions are read, **Then** it is mode 700 and each copy mode 600.
-- [ ] **Given** more than 14 copies, **When** the job runs, **Then** the oldest are deleted.
+- [x] **Given** the first night has passed, **When** the copy directory is listed, **Then** it holds a copy at most 26 hours old.
+- [x] **Given** a copy, **When** it is extracted into a scratch volume, **Then** the database's `integrity_check` is `ok` and its counts of users and bookings match production at that time, and the session files are present.
+- [x] **Given** the copy directory, **When** its permissions are read, **Then** it is mode 700 and each copy mode 600.
+- [x] **Given** more than 14 copies, **When** the job runs, **Then** the oldest are deleted.
 
 ## Technical Notes
 

@@ -189,7 +189,7 @@ docker compose -f /opt/srv/caddy/compose.yml restart
 
 ## 5a. BookSaver
 
-Not in production here yet (intent 042, bolts 117 to 119). Files: `deploy/home-server/compose.yml`
+**Production since 2026-11-30T02:23:46Z** (release record `098e33c-home-server-cutover.md`). The VPS is stopped and kept for rollback until 2026-12-14, then cancelled. Files: `deploy/home-server/compose.yml`
 to `/opt/srv/booksaver/compose.yml`, `deploy/home-server/booksaver.caddy` to
 `/opt/srv/caddy/public/booksaver.caddy`.
 
@@ -203,20 +203,22 @@ This is a full build from `Dockerfile` (about two minutes). Build and suite logs
 `~/booksaver-releases/<name>-<sha7>/` on the host. `docker build` prints a deprecation notice for
 the legacy builder; `brew install docker-buildx` adds the current one.
 
-### The rehearsal copy (since 2026-11-30)
+### Production at home
 
-`/opt/srv/booksaver` holds `compose.yml`, `.env` and `config.toml`, and the volume
-`booksaver_booksaver-data` holds a copy of production's `/data` taken on 2026-11-30. It contains
-every user's encrypted Booking.com session and the key that opens them. **The daemon is not
-running and must not be started on this copy as it is:** its scheduler would check every user's
-bookings from the home address.
+`/opt/srv/booksaver` holds `compose.yml`, `.env` and `config.toml` (both mode 600, production's
+own, `public_url = "https://homeserver.tail13d739.ts.net"`); the volume
+`booksaver_booksaver-data` holds `/data`. `/opt/srv/caddy/public/booksaver.caddy` opens the login
+page through Funnel. Only this machine may poll the bot token: never start the VPS container while
+this one runs.
 
-Two guards keep the copy away from production's Telegram bot: `.env` has a placeholder instead
-of the bot token, and `config.toml` has `[telegram_bot]` and `[remote_auth]` off. The real token
-goes in at cutover, after the VPS daemon is stopped. Only one machine may poll a bot token.
+Deploying a new version, from the admin Mac:
 
-One signed-in check of the owner's own booking, which works on a throwaway clone of the copy and
-sends nothing:
+```bash
+git archive <sha> | ssh homeserver 'docker build -t booksaver-agent:arm64-<sha7> -'
+ssh homeserver 'cd /opt/srv/booksaver && docker tag booksaver-agent:arm64-<sha7> booksaver-agent:latest && docker compose up -d'
+```
+
+One notification-free check of the owner's own booking (works on a throwaway clone):
 
 ```bash
 cd /opt/srv/booksaver
@@ -224,30 +226,9 @@ docker compose run --rm --no-deps -T --entrypoint python booksaver \
   /app/scripts/price_check_probe.py --config /data/config.toml --timeout-seconds 300
 ```
 
-It prints one JSON line. `"completion": "result"` means the session was accepted and the price
-run finished; `"unavailable"` means the reservations refresh did not get through.
-
-Taking a fresh copy of production's data, from the admin Mac in a checkout of the repository.
-SQLite goes through the backup API, so production keeps running; the stream passes through the
-Mac's memory only:
-
-```bash
-# Always into an empty volume. Extracting over the old copy would keep files production has
-# since deleted, such as a session a user removed.
-ssh homeserver 'cd /opt/srv/booksaver && docker compose down -v'
-ssh booksaver 'docker exec -i booksaver python -' < deploy/home-server/export_data.py \
-  | ssh homeserver 'cd /opt/srv/booksaver && \
-      docker compose run --rm --no-deps -T --entrypoint tar booksaver -C /data -xf -'
-```
-
-`down -v` deletes the volume `booksaver_booksaver-data`; `.env` and `config.toml` are files beside
-the Compose file and stay. Never run it once this server is production.
-
-Afterwards compare `pragma integrity_check`, row counts and the SHA-256 of the files in
-`booking_sessions/` on both sides.
-
-Removing the copy, if the move is abandoned:
-`docker compose -f /opt/srv/booksaver/compose.yml down -v`, then delete `/opt/srv/booksaver`.
+The copy of the VPS's data taken at the cutover used `deploy/home-server/export_data.py` into an
+empty volume (release record). **Never run `docker compose down -v` here now:** it deletes
+production's data. To restore, use a nightly copy below.
 
 What Booking.com looks like from here (2026-11-30): the account page answers a cookie-less
 request with a plain redirect to sign-in and no bot challenge, where the VPS gets a challenge;
@@ -328,4 +309,6 @@ Last full read-back: **pending** (end of bolt 116).
 - Seven-day lid-closed soak started 2026-11-29; read `pmset -g log | grep -E "Entering Sleep"` on
   or after 2026-12-06.
 - Power-return test: shut down, unplug, plug in with the lid closed; does it start?
-- Backups and the liveness alert (bolt 118); BookSaver itself (bolts 117 and 119).
+- Cutover read-back after the first scheduled slots (2026-11-30, from 08:42Z); VPS cancelled by
+  2026-12-14 (bolt 119).
+- Remove the throwaway `whoami` service (bolt 116).
