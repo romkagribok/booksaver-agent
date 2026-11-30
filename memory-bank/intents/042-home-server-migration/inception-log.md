@@ -68,6 +68,9 @@ runbook.
 | 2026-11-29 | Four units, one simple bolt each | Host, application, safety nets and cutover can each be verified on their own | Engineering |
 | 2026-11-29 | Backups, the rehearsal copy and the cutover copy are the whole `/data` volume, not only the database | Encrypted sessions are files in `/data/booking_sessions/`, outside SQLite; without them every user's session reads as missing | Engineering, from the Codex review of PR #129 |
 | 2026-11-30 | US-280 added to unit 002 and bolt 117: accept the sign-out redirect without a `content-type` header | The rehearsal showed the home address gets a plain 302 from `nginx` with no `content-type`, where the classifiers demand `text/html`; without it no session can be verified at home. US-274 excludes changes to check behaviour, so this is its own story | Engineering, under the standing waiver |
+| 2026-11-30 | Backups: a nightly copy on the server's own disk; no off-site copy, no encryption service | Owner: bookings re-sync from Booking.com and a lost session means reconnecting; the Mac sits at the desk. Engineering added the copy outside the VM against a mistaken command or a corrupted VM disk, and the owner agreed | Owner |
+| 2026-11-30 | Liveness alert through the BookSaver bot from a scheduled GitHub Actions workflow, not from the VPS | Owner will cancel the VPS soon; the repository is public, so scheduled workflows cost nothing | Owner |
+| 2026-11-30 | Cut over today; the rehearsal is what bolt 117 ran; other users' sessions are tested after cutover; rollback is starting the stopped VPS container | Owner: "I would like to have this milestone today"; the VPS stays intact for 14 days, so going back takes minutes | Owner |
 | 2026-11-29 | Clarifying questions and review checkpoints skipped | Standing waiver, CLAUDE.local.md point 4; the open questions that remain are listed in the requirements with the bolt that needs each answer | Owner standing waiver |
 
 ## Scope Changes
@@ -77,6 +80,7 @@ runbook.
 | 2026-11-29 | A Linux install on the MacBook was dropped | Apple Silicon | Containers run in a Linux VM; the image is rebuilt for ARM64 (FR-5) |
 | 2026-11-29 | Docker Desktop replaced by Colima | Owner's choice before installation | FR-3, constraints, assumptions, US-273 and bolt 116's plan reworded; no unit, story or bolt added or removed |
 | 2026-11-30 | One story added (US-280), code change in the session classifiers | Found by the rehearsal on the home address | Bolt 117 grows by one story; no unit or bolt added |
+| 2026-11-30 | FR-7 narrowed to a copy on the server's disk; FR-8 monitor chosen; FR-9 narrowed to the owner's booking; FR-10 rollback without restore | Owner decisions before cutover | US-276 to US-279 reworded; bolts 118 and 119 planned on them; no unit, story or bolt added |
 
 ## Ready for Construction
 

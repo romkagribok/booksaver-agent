@@ -19,13 +19,18 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the BookSaver container is stopped, **When** 30 minutes have passed, **Then** the owner has an alert on a channel that does not depend on the server.
-- [ ] **Given** the server is disconnected from the network, **When** 30 minutes have passed, **Then** the owner has the same alert.
-- [ ] **Given** the server is restored, **When** the next signal arrives, **Then** the alert clears.
+- [ ] **Given** the public `/healthz` does not answer `ok`, **When** the workflow runs after a healthy run, **Then** the owner receives a BookSaver bot message starting `ALERT:`.
+- [ ] **Given** it answers `ok` again, **When** the workflow runs after an unhealthy run, **Then** the owner receives a message starting `RECOVERED:`.
+- [ ] **Given** the state is the same as on the previous run, **When** the workflow runs, **Then** no message is sent.
 
 ## Technical Notes
 
-A scheduled job on the host sends the signal only while `/data/heartbeat` is fresh, the same file the container health check reads. The monitor service is the owner's decision (open question); it receives no BookSaver data.
+Amended 2026-11-30 by the owner: the alert comes through the BookSaver bot and not from the VPS.
+A scheduled GitHub Actions workflow (`.github/workflows/home-server-liveness.yml`) runs every
+five minutes, asks `/healthz` up to three times over about a minute, and keeps the previous state
+in the Actions cache. The bot token and the owner's chat ID are repository secrets. A power cut,
+a lost connection, Tailscale or Colima stopping and the container stopping all look the same from
+outside and all alert; a scheduler stuck inside a live process does not (see FR-8's known limit).
 
 ## Dependencies
 

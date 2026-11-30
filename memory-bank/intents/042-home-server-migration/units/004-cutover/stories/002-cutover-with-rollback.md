@@ -21,7 +21,7 @@ implemented: false
 
 - [ ] **Given** the cutover, **When** the release record is read, **Then** the VPS container was stopped before the home container started.
 - [ ] **Given** the home server is live, **When** production is read back, **Then** a scheduled slot completed, a message was delivered and a `/connect` login succeeded.
-- [ ] **Given** the row counts before and after, **When** they are compared, **Then** users, bookings and check history match the final VPS backup, and each user's session status equals its status on the VPS before the stop.
+- [ ] **Given** the row counts before and after, **When** they are compared, **Then** users, bookings and check history match the VPS at the stop, and each user's session status after their first check at home is recorded against their status on the VPS before the stop.
 - [ ] **Given** 14 days have passed, **When** the release record is closed, **Then** it holds the owner's decision on the VPS and the VPS runbook is marked superseded.
 
 ## Technical Notes

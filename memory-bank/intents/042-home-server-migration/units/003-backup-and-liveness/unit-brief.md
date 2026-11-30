@@ -1,25 +1,25 @@
 ---
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
-phase: inception
-status: stories-defined
+phase: construction
+status: in-progress
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-29T20:24:01Z"
+updated: "2026-11-30T02:15:31Z"
 ---
 
 # Unit Brief: Backup and liveness
 
 ## Purpose
 
-Make loss of the laptop survivable and its silence visible: encrypted off-site backups proven by a restore, and an alert when the server stops reporting.
+Make a bad command survivable and the server's silence visible: a nightly copy on the Mac's own disk, and an alert through the BookSaver bot when the server stops answering. Amended 2026-11-30 by the owner.
 
 ## Scope
 
 ### In Scope
-- Nightly backup of the whole `/data` volume (SQLite through the backup API, encrypted session files, schedule slots), `.env` and `config.toml`, encrypted on the host, stored off-site; restore drill.
-- A periodic liveness signal tied to BookSaver's heartbeat file, sent to an outside monitor that alerts the owner.
+- Nightly copy of the whole `/data` volume onto the host's disk outside the VM, 14 kept.
+- A scheduled GitHub Actions check of the public `/healthz` that alerts the owner through the BookSaver bot.
 
 ### Out of Scope
 - Backups of other services (each adds its own entry later).
@@ -36,7 +36,7 @@ Make loss of the laptop survivable and its silence visible: encrypted off-site b
 
 | Story | Title | Priority | Bolt |
 |-------|-------|----------|------|
-| US-276 | A lost or dead laptop loses at most a day of data | Must | 118-backup-and-liveness |
+| US-276 | A bad command or a dead VM disk loses at most a day of data | Must | 118-backup-and-liveness |
 | US-277 | The owner is alerted when the server goes dark | Must | 118-backup-and-liveness |
 
 ## Success Criteria
