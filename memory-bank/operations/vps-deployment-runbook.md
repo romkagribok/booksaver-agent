@@ -1,8 +1,7 @@
 
 > **Superseded 2026-11-30.** BookSaver production runs on the home server
-> (`home-server-runbook.md`, release record `098e33c-home-server-cutover.md`). The VPS container is
-> stopped and kept only for rollback until 2026-12-14, then the VPS is cancelled. Do not start it
-> while the home server runs: only one machine may poll the bot token.
+> (`home-server-runbook.md`, release record `098e33c-home-server-cutover.md`). The VPS was
+> deleted by the owner on 2026-12-01 (UTC). This runbook is history only.
 
 # VPS Deployment Runbook
 
