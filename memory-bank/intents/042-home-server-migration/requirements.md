@@ -126,21 +126,22 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Related Stories**: US-276
 
 ### FR-8: The owner is told when the server goes dark
-- **Description**: A scheduled GitHub Actions workflow in this repository requests the public
-  `https://homeserver.tail13d739.ts.net/healthz` every five minutes. When the answer changes from
-  healthy to unhealthy, the BookSaver bot sends the owner a message starting `ALERT:`; when it
-  changes back, a message starting `RECOVERED:`. Amended 2026-11-30 by the owner: the alert comes
-  through the BookSaver bot and not from the VPS, which will be cancelled. Sending a message does
-  not conflict with the home daemon's polling of the same bot.
-- **Acceptance Criteria**: With the public door closed or the BookSaver container stopped, a run
-  of the workflow sends `ALERT:`; with it back, the next run sends `RECOVERED:`; a run that sees
-  the same state as the previous run sends nothing.
-- **Known limit**: `/healthz` is answered by the login gateway inside the BookSaver process. It
-  proves the machine, its network, Tailscale, Colima, Caddy and the process are up; it does not
-  prove the scheduler is making progress. GitHub may run scheduled workflows late under load, and
-  disables them in a repository with no activity for 60 days.
+- **Description**: Every five minutes the home server pings a healthchecks.io check while the
+  BookSaver container reports healthy, and sends a failure ping when it reports unhealthy or is
+  missing. healthchecks.io alerts the owner through its own Telegram bot when pings stop beyond
+  the grace time or a failure ping arrives, and again when they resume. Amended twice on
+  2026-11-30 by the owner: first a GitHub Actions workflow through the BookSaver bot, then, after
+  GitHub ran its five-minute schedule once in 12 hours, healthchecks.io (free plan) with its own
+  bot; the owner accepts that the alert does not come from BookSaver's bot.
+- **Acceptance Criteria**: Pings arrive every five minutes; stopping the BookSaver container
+  produces a Telegram alert from healthchecks.io; starting it again produces the recovery message;
+  the GitHub workflow and its two repository secrets are gone.
+- **Known limit**: the container's health check reads BookSaver's heartbeat, so a stuck daemon is
+  caught; the public login door (Funnel and Caddy's public site) is not watched, because it cannot
+  be reached from outside the tailnet from the server itself. The ping URL is the only credential
+  on healthchecks.io; no BookSaver data or bot token goes there.
 - **Priority**: Must
-- **Related Stories**: US-277
+- **Related Stories**: US-277, US-282
 
 ### FR-9: Rehearsal on a copy of production
 - **Description**: Before cutover, BookSaver runs at home on a copy of the production `/data`
@@ -165,8 +166,9 @@ rollback. Car-rental checks themselves are a separate intent.
 - **Acceptance Criteria**: The release record shows the VPS container stopped before the home
   container started; the read-back shows a completed scheduled slot, a delivered message and a
   `/connect` login at home, and each user's session status after their first check at home is
-  recorded against their status on the VPS before the stop; after 14 days the owner's decision on
-  the VPS is recorded.
+  recorded against their status on the VPS before the stop; the owner's decision on the VPS is
+  recorded. Amended 2026-11-30 by the owner: the VPS is cancelled on the day of the cutover instead
+  of after 14 days, giving up the rollback once its read-back passed.
 - **Priority**: Must
 - **Related Stories**: US-279
 
@@ -255,6 +257,6 @@ rollback. Car-rental checks themselves are a separate intent.
 | Where do encrypted backups go? | Owner | Before bolt 118 | 2026-11-30: nightly copy on the server's own disk, no off-site copy (FR-7) |
 | Which outside monitor sends the liveness alert, and to what channel? | Owner | Before bolt 118 | 2026-11-30: a scheduled GitHub Actions workflow, through the BookSaver bot to the owner; not the VPS (FR-8) |
 | Can the router isolate the server from the home network? | Owner | During bolt 116 | Pending |
-| Keep, shrink or cancel the VPS after the 14 days? | Owner | End of the rollback window | Pending |
+| Keep, shrink or cancel the VPS after the 14 days? | Owner | End of the rollback window | 2026-11-30: cancel it the same day, after the read-back passed |
 | Does the home address pass `cars.booking.com` for automation? | Engineering | During bolt 117 | 2026-11-30: 200 and no challenge from home, CAPTCHA from the VPS; whether results load is for issue #1 |
-| Does the machine start by itself when power returns after the battery empties with the lid closed? | Engineering | During bolt 116 | Pending |
+| Does the machine start by itself when power returns after the battery empties with the lid closed? | Engineering | During bolt 116 | 2026-11-30: owner reports the power-return test done |

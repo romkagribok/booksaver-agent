@@ -260,13 +260,24 @@ docker compose up -d
 
 ### Liveness alert
 
-`.github/workflows/home-server-liveness.yml` in the repository asks
-`https://homeserver.tail13d739.ts.net/healthz` every five minutes from GitHub. On a change the
-BookSaver bot sends the owner `ALERT:` or `RECOVERED:`. It needs the repository secrets
-`BOOKSAVER_TELEGRAM_BOT_TOKEN` and `BOOKSAVER_ALERT_CHAT_ID`; change the first when the bot token
-changes. Run it by hand from the repository's Actions tab ("Run workflow"). GitHub turns off
-scheduled workflows after 60 days without repository activity and emails the owner first; turn it
-back on from the same tab. It does not notice a scheduler stuck inside a running process.
+healthchecks.io (free plan, the owner's account) holds one check, period 5 minutes, grace 10
+minutes, with its Telegram integration: its own bot messages the owner when pings stop or a
+failure ping arrives, and again on recovery. The server pings it with
+`/opt/srv/booksaver/liveness-ping.sh` through the LaunchAgent `sh.booksaver.liveness-ping` every
+five minutes: healthy container → ping, `starting` → nothing, anything else → `/fail`. Log:
+`~/booksaver-backups/liveness-ping.log`. The ping URL is in `~/.config/booksaver/healthchecks-url`
+(mode 600); anyone holding it can fake pings, so it stays out of the repository.
+
+Install or update:
+
+```bash
+scp deploy/home-server/liveness-ping.sh homeserver:/opt/srv/booksaver/
+scp deploy/home-server/sh.booksaver.liveness-ping.plist homeserver:Library/LaunchAgents/
+ssh homeserver 'launchctl bootout gui/$(id -u)/sh.booksaver.liveness-ping 2>/dev/null; \
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.booksaver.liveness-ping.plist'
+```
+
+It watches the server and BookSaver's heartbeat, not the public login door.
 
 ## 6. Updates
 
@@ -308,7 +319,4 @@ Last full read-back: **pending** (end of bolt 116).
 
 - Seven-day lid-closed soak started 2026-11-29; read `pmset -g log | grep -E "Entering Sleep"` on
   or after 2026-12-06.
-- Power-return test: shut down, unplug, plug in with the lid closed; does it start?
-- Cutover read-back after the first scheduled slots (2026-11-30, from 08:42Z); VPS cancelled by
-  2026-12-14 (bolt 119).
-- Remove the throwaway `whoami` service (bolt 116).
+- The owner cancels the VPS (2026-11-30); record the date in the release record.
