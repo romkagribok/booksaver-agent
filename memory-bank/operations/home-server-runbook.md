@@ -189,7 +189,7 @@ docker compose -f /opt/srv/caddy/compose.yml restart
 
 ## 5a. BookSaver
 
-**Production since 2026-11-30T02:23:46Z** (release record `098e33c-home-server-cutover.md`). The VPS is stopped and kept for rollback until 2026-12-14, then cancelled. Files: `deploy/home-server/compose.yml`
+**Production since 2026-11-30T02:23:46Z** (release record `098e33c-home-server-cutover.md`). The VPS was deleted by the owner on 2026-12-01 (UTC; owner, "vps is deleted"); there is no rollback to it. Files: `deploy/home-server/compose.yml`
 to `/opt/srv/booksaver/compose.yml`, `deploy/home-server/booksaver.caddy` to
 `/opt/srv/caddy/public/booksaver.caddy`.
 
@@ -319,4 +319,4 @@ Last full read-back: **pending** (end of bolt 116).
 
 - Seven-day lid-closed soak started 2026-11-29; read `pmset -g log | grep -E "Entering Sleep"` on
   or after 2026-12-06.
-- The owner cancels the VPS (2026-11-30); record the date in the release record.
+- Done: VPS deleted by the owner on 2026-12-01 (UTC; owner, "vps is deleted").

@@ -56,7 +56,7 @@ complete"). Human stage checkpoints skipped under the standing waiver.
       three `ready` before, all three `ready` after, each validated from the home address (user 3
       08:43:43Z, user 4 13:04:33Z, owner 14:11:51Z). Nobody has to reconnect.
 - [x] The owner's decision on the VPS: cancel it after the rollback window ("i plan to get rid off
-      it relatively soon to stop paying", 2026-11-30). The window ends 2026-12-14.
+      it relatively soon to stop paying", 2026-11-30). The owner deleted it early, on 2026-12-01 (UTC).
 
 ## Scheduled read-back (2026-11-30T14:40Z)
 
@@ -83,10 +83,9 @@ choose a trigger that is.
 
 ## Rollback
 
-Until the VPS is cancelled: `docker compose stop` in `/opt/srv/booksaver` at home, then
-`docker compose start booksaver` in `/opt/booksaver-agent` on the VPS. The VPS volume is exactly as
-at 02:23:01; anything recorded at home after that is lost. The VPS's `public_url` and Caddy are
-unchanged. healthchecks.io would then alert, because the home server stops pinging.
+None to the VPS any more. Deleted by the owner on 2026-12-01 (UTC; owner, "vps is deleted"), with its data and the release logs under
+`/opt/booksaver-releases` that older release records cite. Recovery at home is from the nightly
+copies in `~/booksaver-backups` (home-server runbook).
 
 ## Known limits
 
@@ -99,6 +98,6 @@ unchanged. healthchecks.io would then alert, because the home server stops pingi
 
 - Done 2026-11-30T14:40Z: scheduled read-back above; bolt 119 closed.
 - Done 2026-12-01T00:54Z: the liveness trigger was replaced by a healthchecks.io dead-man check pinged from the home server (US-282, bolt 120); the GitHub workflow and its secrets are gone. Owner received the DOWN and UP test messages.
-- Owner cancels the VPS after work on 2026-11-30 (owner, 2026-11-30); record the date here when reported.
+- Done: VPS deleted by the owner on 2026-12-01 (UTC; owner, "vps is deleted").
 - Bolt 116 (host) stays open for the seven-day soak (read on or after 2026-12-06), the
   power-return test and removing the throwaway `whoami` service.
