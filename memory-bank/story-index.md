@@ -984,7 +984,7 @@ Move BookSaver production from the VPS to the owner's home server.
 |-------|-------|-----|--------|------|
 | `US-276` | A bad command or a dead VM disk loses at most a day of data | Home server | Complete | `003-backup-and-liveness/stories/001-encrypted-off-site-backup.md` |
 | `US-277` | The owner is alerted when the server goes dark | Home server | Complete | `003-backup-and-liveness/stories/002-alert-when-dark.md` |
-| `US-282` | healthchecks.io tells the owner when the server goes dark | Home server | Planned | `003-backup-and-liveness/stories/003-healthchecks-dead-man.md` |
+| `US-282` | healthchecks.io tells the owner when the server goes dark | Home server | Complete | `003-backup-and-liveness/stories/003-healthchecks-dead-man.md` |
 
 ### 004-cutover
 

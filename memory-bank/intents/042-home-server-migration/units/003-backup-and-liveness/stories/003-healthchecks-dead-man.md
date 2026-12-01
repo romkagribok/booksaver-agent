@@ -2,11 +2,11 @@
 id: 003-healthchecks-dead-man
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-30T14:53:25Z"
 assigned_bolt: 120-healthchecks-liveness
-implemented: false
+implemented: true
 ---
 
 # Story: US-282 healthchecks.io tells the owner when the server goes dark
@@ -25,10 +25,10 @@ own Telegram bot instead, and asked for the workflow to be removed.
 
 ## Acceptance Criteria
 
-- [ ] **Given** the BookSaver container is healthy, **When** five minutes pass, **Then** healthchecks.io has received a ping.
-- [ ] **Given** the container is stopped, **When** the next ping is due, **Then** a failure ping is sent and the owner gets a Telegram message from healthchecks.io.
-- [ ] **Given** the container is started again, **When** it is healthy, **Then** the next ping clears the alert.
-- [ ] **Given** the change is merged, **When** the repository is read, **Then** `.github/workflows/home-server-liveness.yml` and the secrets `BOOKSAVER_TELEGRAM_BOT_TOKEN` and `BOOKSAVER_ALERT_CHAT_ID` are gone.
+- [x] **Given** the BookSaver container is healthy, **When** five minutes pass, **Then** healthchecks.io has received a ping.
+- [x] **Given** the container is stopped, **When** the next ping is due, **Then** a failure ping is sent and the owner gets a Telegram message from healthchecks.io.
+- [x] **Given** the container is started again, **When** it is healthy, **Then** the next ping clears the alert.
+- [x] **Given** the change is merged, **When** the repository is read, **Then** `.github/workflows/home-server-liveness.yml` and the secrets `BOOKSAVER_TELEGRAM_BOT_TOKEN` and `BOOKSAVER_ALERT_CHAT_ID` are gone.
 
 ## Technical Notes
 
