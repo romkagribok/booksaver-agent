@@ -28,7 +28,7 @@ last_updated: "2026-11-30T14:53:25Z"
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
 | 118-backup-and-liveness | US-276, US-277 | ✅ complete | 2026-11-30T02:55:35Z |
-| 120-healthchecks-liveness | US-282 | ⏳ in-progress | 2026-11-30T14:53:25Z |
+| 120-healthchecks-liveness | US-282 | ✅ complete | 2026-12-01T00:58:00Z |
 
 ## Execution History
 
@@ -40,6 +40,8 @@ last_updated: "2026-11-30T14:53:25Z"
 | 2026-11-30T02:53:29Z | 118-backup-and-liveness | completed | Walkthroughs written; the first scheduled nightly run (09:15Z) is read in the cutover follow-up. Closed with `bolt-complete.cjs` |
 | 2026-11-30T14:40:58Z | 118-backup-and-liveness | finding | GitHub ran the liveness workflow's `*/5` schedule once in 12 hours (11:54:49Z). The hand runs proved the logic and messages; the trigger is unreliable. US-277's criteria were met by hand runs only. A reliable trigger needs the owner's choice; to be planned as a follow-up story |
 | 2026-11-30T14:53:25Z | 120-healthchecks-liveness | started | Plan written and stage closed; owner decision 2026-11-30 ("Health checks io sounds good if it's free and I'm fine with their own [bot]"). Checkpoints skipped under the standing waiver |
+| 2026-12-01T00:54:22Z | 120-healthchecks-liveness | alert-proven | PR #137 merged; GitHub secrets deleted. Owner's ping URL installed via secret prompt; LaunchAgent loaded. Container stopped 00:54:08Z → `/fail` → owner's Telegram DOWN; started, healthy 00:54:22Z → ping → UP |
+| 2026-12-01T00:58:00Z | 120-healthchecks-liveness | completed | Walkthroughs written; closed with `bolt-complete.cjs`. Unit 003 complete |
 
 ## Execution Summary
 
@@ -47,7 +49,7 @@ last_updated: "2026-11-30T14:53:25Z"
 |--------|-------|
 | Original bolts planned | 1 |
 | Current bolt count | 2 |
-| Bolts completed | 0 |
-| Bolts in progress | 1 |
+| Bolts completed | 2 |
+| Bolts in progress | 0 |
 | Bolts remaining | 0 |
 | Replanning events | 2 |

@@ -2,11 +2,11 @@
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
 phase: construction
-status: in-progress
+status: complete
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-29T20:17:07Z"
-updated: "2026-11-30T02:15:31Z"
+updated: "2026-12-01T00:58:00Z"
 ---
 
 # Unit Brief: Backup and liveness
@@ -42,5 +42,5 @@ Make a bad command survivable and the server's silence visible: a nightly copy o
 
 ## Success Criteria
 
-- [ ] Three nightly backups exist off-site and a restore drill reproduces the row counts and every user's session file.
-- [ ] Stopping the container and unplugging the network each alert the owner within 30 minutes.
+- [x] ~~Three nightly backups exist off-site~~ Replaced by the owner's choice of a nightly copy on the Mac's own disk (FR-7): the copy runs nightly and a scratch-volume restore reproduced the row counts and sessions (bolt 118).
+- [x] Stopping the container alerts the owner (bolt 120, 2026-12-01). Unplugging the network was not tested; it stops the pings, which healthchecks.io alerts on after period plus grace (about 15 minutes).

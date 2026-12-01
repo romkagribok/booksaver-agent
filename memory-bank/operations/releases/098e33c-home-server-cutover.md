@@ -86,7 +86,7 @@ choose a trigger that is.
 Until the VPS is cancelled: `docker compose stop` in `/opt/srv/booksaver` at home, then
 `docker compose start booksaver` in `/opt/booksaver-agent` on the VPS. The VPS volume is exactly as
 at 02:23:01; anything recorded at home after that is lost. The VPS's `public_url` and Caddy are
-unchanged. The liveness workflow would then alert, because it watches the home address.
+unchanged. healthchecks.io would then alert, because the home server stops pinging.
 
 ## Known limits
 
@@ -98,7 +98,7 @@ unchanged. The liveness workflow would then alert, because it watches the home a
 ## Follow-up
 
 - Done 2026-11-30T14:40Z: scheduled read-back above; bolt 119 closed.
-- A reliable trigger for the liveness alert (finding above): needs the owner's choice.
-- By 2026-12-14: owner cancels the VPS; record the date here.
+- Done 2026-12-01T00:54Z: the liveness trigger was replaced by a healthchecks.io dead-man check pinged from the home server (US-282, bolt 120); the GitHub workflow and its secrets are gone. Owner received the DOWN and UP test messages.
+- Owner cancels the VPS after work on 2026-11-30 (owner, 2026-11-30); record the date here when reported.
 - Bolt 116 (host) stays open for the seven-day soak (read on or after 2026-12-06), the
   power-return test and removing the throwaway `whoami` service.

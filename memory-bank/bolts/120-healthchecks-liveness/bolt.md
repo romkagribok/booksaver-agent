@@ -3,18 +3,19 @@ id: 120-healthchecks-liveness
 unit: 003-backup-and-liveness
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 003-healthchecks-dead-man
 created: "2026-11-30T14:53:25Z"
 started: "2026-11-30T14:53:25Z"
-completed: null
-current_stage: implement
+completed: "2026-12-01T00:57:16Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-11-30T14:53:25Z"
     artifact: implementation-plan.md
-requires_bolts: [118-backup-and-liveness]
+requires_bolts:
+  - 118-backup-and-liveness
 enables_bolts: []
 requires_units: []
 blocks: false
@@ -38,7 +39,7 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stories Included
 
-- [ ] US-282: healthchecks.io tells the owner when the server goes dark (003-healthchecks-dead-man; Must)
+- [x] US-282: healthchecks.io tells the owner when the server goes dark (003-healthchecks-dead-man; Must)
 
 ## Bolt Type
 
