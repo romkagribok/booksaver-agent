@@ -163,6 +163,9 @@ class DealPage:
     total: Money
     cancellation_line: str
     charge_currency: str | None
+    # False when the deal page names a different car than its card, so Jev's class verdict for
+    # the card does not apply to it.
+    matches_card: bool = True
 
 
 def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
@@ -174,9 +177,11 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
         after = [line for line in after if line != "approx."]
         total = parse_money(after[0], currency) if after else None
     cancellation = next((line for line in lines if line.startswith("Free cancellation")), None)
-    # Booking labels pay-at-pick-up offers explicitly; some deal pages state no timing at all,
-    # and then the price is paid now.
-    payment = "pay_at_pickup" if "Pay at pick-up" in lines + list(card.lines) else "pay_now"
+    # The deal page's own timing wins, then the card's; Booking labels pay-at-pick-up offers, so
+    # an offer with no label anywhere is paid now.
+    timings = {"Pay now": "pay_now", "Pay at pick-up": "pay_at_pickup"}
+    payment = next((timings[line] for line in lines if line in timings),
+                   next((timings[line] for line in card.lines if line in timings), "pay_now"))
     label = "Pick-up and drop-off"
     section = lines[lines.index(label):] if label in lines else []
     times = [(i, _when(line)) for i, line in enumerate(section) if _when(line) is not None]
@@ -199,8 +204,13 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
         unlimited_mileage="Unlimited mileage" in lines, free_cancellation=True, payment=payment,
         inclusions=_inclusions(lines) or _inclusions(list(card.lines)),
     )
+    model_index = next((i for i, line in enumerate(lines) if line.endswith(" or similar")), None)
+    matches_card = model_index is None or (
+        lines[model_index].removesuffix(" or similar").casefold() == card.model.casefold()
+        and (model_index == 0 or lines[model_index - 1].casefold() == card.car_class.casefold())
+    )
     return DealPage(offer, Money(amount=total.amount, currency=total.currency), cancellation,
-                    charge if charge != currency else None)
+                    charge if charge != currency else None, matches_card)
 
 
 def _inclusions(lines: list[str]) -> tuple[str, ...]:
@@ -345,6 +355,9 @@ async def run_car_price_check(
             record("deal_unread")
             continue
         read_deals += 1
+        if not deal.matches_card:
+            record("deal_rejected:car")
+            continue
         rejected = car_offer_rejections(booked, deal.offer)
         if rejected:
             record("deal_rejected:" + ",".join(rejected))

@@ -310,3 +310,24 @@ def test_deal_page_terms_override_the_card():
 
     assert "transmission" in car_offer_rejections(booked_facts(), manual.offer)
     assert "inclusions" in car_offer_rejections(booked_facts(), gps.offer)
+
+
+def test_deal_payment_wins_and_a_different_car_is_rejected():
+    card = parse_car_card(DEAL_HREF, CARD + "\nPay at pick-up", "EUR")
+    assert card is not None
+    deal = parse_deal_page(DEAL, card, "EUR")
+    assert deal is not None and deal.offer.payment == "pay_now"
+    other = parse_deal_page(
+        DEAL.replace("SUV\nAlfa Romeo Stelvio 4x4 or similar", "Mini\nFiat 500 or similar"),
+        card, "EUR")
+    assert other is not None and not other.matches_card
+
+    def pages(url):
+        if url == DEAL_HREF:
+            text = DEAL.replace(
+                "SUV\nAlfa Romeo Stelvio 4x4 or similar", "Mini\nFiat 500 or similar")
+            return {"url": url, "title": "Your deal", "text": text, "signIn": False, "cards": []}
+        return search_page(url, [(DEAL_HREF, CARD)])
+
+    result, _, steps = run(pages)
+    assert result.status is PriceExecutionStatus.UNAVAILABLE and "deal_rejected:car" in steps
