@@ -313,6 +313,7 @@ async def run_car_price_check(
     chosen = sorted((card for card in plausible if card.label in matches),
                     key=lambda c: c.price.amount)[:MAX_DEAL_PAGES]
     offers: list[ObservedOffer] = []
+    read_deals = 0
     for card in chosen:
         href = urljoin(str(page.get("url", "")), card.href)
         if not await navigate(href):
@@ -323,6 +324,7 @@ async def run_car_price_check(
         if deal is None:
             record("deal_unread")
             continue
+        read_deals += 1
         rejected = car_offer_rejections(booked, deal.offer)
         if rejected:
             record("deal_rejected:" + ",".join(rejected))
@@ -337,8 +339,13 @@ async def run_car_price_check(
         ))
     record(f"offers:{len(offers)}")
     if not offers:
-        # No equivalent rental is on offer (the steps above say why): not a saving, not an error.
-        return JevPriceRuntimeResult(PriceExecutionStatus.UNAVAILABLE)
+        # "No equivalent rental" only when the page was read and proved it; a page or deal that
+        # could not be read is a failed observation, so it never reads as a conclusive check.
+        no_results = not cards and "No results" in str(page.get("text", ""))
+        unread = (not cards and not no_results) or (chosen and not read_deals)
+        return JevPriceRuntimeResult(
+            PriceExecutionStatus.NO_VALID_OBSERVATION if unread
+            else PriceExecutionStatus.UNAVAILABLE)
     return JevPriceRuntimeResult(
         PriceExecutionStatus.OBSERVED,
         observation=TypedObservation(facts=facts, offers=tuple(offers),

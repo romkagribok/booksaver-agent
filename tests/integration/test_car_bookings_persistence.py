@@ -313,3 +313,19 @@ def test_stall_watch_names_the_car(tmp_path: Path) -> None:
     assert [item.property_name for item in watched] == [
         _car().car_facts.label  # type: ignore[union-attr]
     ]
+
+
+def test_unreadable_car_facts_on_an_agentic_resync_suspend_monitoring(tmp_path: Path) -> None:
+    agentic = {"extraction_method": "agentic_inventory", "stay_facts_verified": True,
+               "property_anchor_verified": True, "booked_total_verified": True}
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        user = SqliteUserRepository(store).get_owner()
+        repo = SqliteAccountReservationRepository(store)
+        _reconcile(repo, user.user_id, "run-1", _car(**agentic))
+        assert SqliteBookingRepository(store).list_active_for_user(user.user_id)
+        _reconcile(repo, user.user_id, "run-2", _car(car_facts=None, **agentic))
+        (row,) = repo.list_for_user(user.user_id)
+        active = SqliteBookingRepository(store).list_active_for_user(user.user_id)
+    assert row.observation.car_facts is None
+    assert EligibilityReason.MISSING_CAR_FACTS in row.eligibility.reasons
+    assert active == []

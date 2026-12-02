@@ -1765,9 +1765,6 @@ class SqliteAccountReservationRepository:
             and existing["occ_rooms"] is not None
             else None
         )
-        stored_car_facts = (
-            CarFacts.from_json(existing["car_facts"]) if existing["car_facts"] else None
-        )
         stored_lifecycle = ReservationLifecycle(existing["remote_lifecycle"])
         stored_source = str(existing["booked_total_source"]) if stored_total else "code"
         lifecycle = (
@@ -1833,7 +1830,8 @@ class SqliteAccountReservationRepository:
                     None if stay_changed else stored_deadline
                 ),
                 occupancy=observation.occupancy or (None if dates_changed else stored_occupancy),
-                car_facts=observation.car_facts or (None if stay_changed else stored_car_facts),
+                # Car facts are code-read on every sync; an unreadable page suspends monitoring.
+                car_facts=observation.car_facts,
             )
         # A reservation that was monitored had every fact, so a missing one was cleared by a change
         # and is held; provider output cannot release that hold. Others may fill first-time gaps.
@@ -1895,7 +1893,7 @@ class SqliteAccountReservationRepository:
                 else fill.refund_deadline
             ),
             occupancy=stored_occupancy or fill.occupancy,
-            car_facts=observation.car_facts or stored_car_facts,
+            car_facts=observation.car_facts,
         )
 
     @staticmethod

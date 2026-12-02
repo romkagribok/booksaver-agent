@@ -267,3 +267,17 @@ approx.
     pay_later = parse_car_card(DEAL_HREF, CARD + "\nPay at pick-up", "EUR")
     assert pay_later is not None
     assert parse_deal_page(lean, pay_later, "EUR").offer.payment == "pay_at_pickup"  # type: ignore[union-attr]
+
+
+def test_unreadable_search_or_deals_are_not_reported_as_no_equivalent_rental():
+    error = run(lambda url: search_page(url, []) | {"text": "Oops - something went wrong"})[0]
+    assert error.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+
+    def pages(url):
+        if url == DEAL_HREF:
+            return {"url": url, "title": "Your deal", "text": "Total", "signIn": False,
+                    "cards": []}
+        return search_page(url, [(DEAL_HREF, CARD)])
+
+    unread, _, steps = run(pages)
+    assert unread.status is PriceExecutionStatus.NO_VALID_OBSERVATION and "deal_unread" in steps
