@@ -1,7 +1,7 @@
 ---
 intent: 044-car-rental-checks
 phase: inception
-status: units-defined
+status: construction
 created: "2026-12-02T02:47:58Z"
 updated: "2026-12-02T02:47:58Z"
 ---
