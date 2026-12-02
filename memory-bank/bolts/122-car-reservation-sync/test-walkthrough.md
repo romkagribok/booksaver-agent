@@ -45,8 +45,8 @@ Stored car (redacted):
 - drop-off same airport, 2027-02-01 18:30 +01:00;
 - EUR 281.95, refund deadline 2027-01-25.
 
-The WAF SDK host was not needed: car pages loaded with only the replayed token dropped (ADR-069
-open question closed).
+The WAF SDK host was not needed for reservation pages. Bolt 123 found that the car search's
+results do need it, and allowed only that host (ADR-069 amended).
 
 ### Acceptance Criteria Validation
 

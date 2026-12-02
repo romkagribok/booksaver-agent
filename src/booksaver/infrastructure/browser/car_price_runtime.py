@@ -294,6 +294,10 @@ async def run_car_price_check(
         completeness=EvidenceCompleteness.COMPLETE,
     )
     record(f"cards:{len(cards)}")
+    if not cards:
+        text = str(page.get("text", ""))
+        record("no_cards:" + ("error" if "something went wrong" in text
+                              else "no_results" if "No results" in text else "timeout"))
     # Card-level rules first, so Jev is asked only about plausible same-supplier cars.
     plausible = [
         card for card in cards
@@ -329,6 +333,12 @@ async def run_car_price_check(
             room_match=matches[card.label],
         ))
     record(f"offers:{len(offers)}")
+    if not offers:
+        # No same-supplier car at all is "no availability"; cars that failed a rule are no
+        # valid observation. Neither is a saving and neither is an error.
+        return JevPriceRuntimeResult(
+            PriceExecutionStatus.UNAVAILABLE if not cards
+            else PriceExecutionStatus.NO_VALID_OBSERVATION)
     return JevPriceRuntimeResult(
         PriceExecutionStatus.OBSERVED,
         observation=TypedObservation(facts=facts, offers=tuple(offers),

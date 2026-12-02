@@ -138,8 +138,12 @@ def browser_request_allowed(url: str) -> bool:
         and parsed.username is None
         and parsed.password is None
         and port in {None, 443}
-        and host.endswith(".token.awswaf.com")
-        and host != "token.awswaf.com"
+        and (
+            (host.endswith(".token.awswaf.com") and host != "token.awswaf.com")
+            # The silent-challenge script itself; car search results need it (ADR-069).
+            # CAPTCHA hosts (*.captcha-sdk.awswaf.com, *.captcha.awswaf.com) stay blocked.
+            or (host.endswith(".edge.sdk.awswaf.com") and host != "edge.sdk.awswaf.com")
+        )
     ):
         # Booking.com's authenticated trips bootstrap currently requires an AWS WAF challenge
         # token subresource. It is never an observable or agent-navigable destination, and

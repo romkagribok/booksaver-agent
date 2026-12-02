@@ -653,6 +653,6 @@ Use this to find relevant prior decisions when working on related features.
 - **Date**: 2026-12-02
 - **Bolt**: 122-car-reservation-sync (car-reservation-sync)
 - **Path**: `bolts/122-car-reservation-sync/adr-069-no-replayed-waf-token.md`
-- **Summary**: Session bootstrap drops `aws-waf-token*` cookies so Booking's silent challenge issues a fresh token to the headless browser; CAPTCHA pages end the run, CAPTCHA hosts stay blocked; the WAF SDK host is allowed only if staging proves it necessary.
+- **Summary**: Session bootstrap drops `aws-waf-token*` cookies so Booking's silent challenge issues a fresh token to the headless browser; CAPTCHA pages end the run and CAPTCHA hosts stay blocked; Booking's silent-challenge script host (`*.edge.sdk.awswaf.com`) is allowed because car search results need it.
 - **Read when**: Changing session cookie restoration, the network guard's AWS WAF hosts, or handling bot walls.
 

@@ -20,8 +20,10 @@ replaying it looks like a stolen token to the stricter car site.
 `CodeOwnedSessionBootstrap` restores every saved Booking cookie except `aws-waf-token*`.
 Booking's own silent challenge then issues a fresh token to this browser. A CAPTCHA page is never
 solved or bypassed; it ends the run as a provider failure. The network guard keeps blocking
-CAPTCHA hosts. Booking's WAF SDK host stays blocked: staging on 2026-12-02 loaded every car page
-without it once the token was not replayed.
+CAPTCHA hosts. Booking's silent-challenge script host (`*.edge.sdk.awswaf.com`) is allowed: car
+reservation pages load without it, but the car search's results request fails without it
+("Oops - something went wrong"; 2026-12-02 container test: 0 cards blocked, 39 allowed).
+CAPTCHA hosts (`*.captcha-sdk.awswaf.com`, `*.captcha.awswaf.com`) stay blocked.
 
 ## Consequences
 
