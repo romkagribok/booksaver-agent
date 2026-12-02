@@ -64,7 +64,19 @@ Bolts 122–124 (US-286 to US-294), GitHub issue #1.
 
 ## Production read-back
 
-Pending. User 4's next scheduled slot is 2026-12-02T13:55:47Z. Expected:
-- the sync stores the Malpensa rental as an active car booking;
-- the first car check records a car outcome in check history;
-- hotel checks are unchanged.
+**User 4's scheduled slot, 2026-12-02T13:55:47Z to 13:58:08Z, completed:**
+- **Sync:** stored the Malpensa rental as an active `product_type='car'` booking (Budget,
+  Premium, 2027-01-27 to 2027-02-01, EUR 281.95, refund deadline 2027-01-25). Hotel bookings
+  were unchanged.
+- **Car check (13:57:45Z):** recorded `extraction_failed`. The Jev run was
+  `cards:50 | plausible:12 | deal_unread`, with 2 calls costing USD 0.00018.
+- **Diagnosis:** a staging replay of the same check on fresh cloned data (14:20–14:22Z) read the
+  deal and rejected it for the missing booked inclusion (`no_equivalent_offer`), so the miss was
+  intermittent. The deal wait accepted the "Total" heading before the amount and terms had
+  rendered. The follow-up release `car-deal-wait` waits for a fully parsable deal page.
+- **User 4's hotel check (13:58:08Z):** "no availability", as before this release.
+- **Logs since 06:16Z:** only Telegram `getUpdates` network errors, retried; nothing from this
+  release.
+
+Status stays `deployed-awaiting-read-back` until a car check under the follow-up release records
+a car outcome.

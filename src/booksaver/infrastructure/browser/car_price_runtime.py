@@ -349,7 +349,10 @@ async def run_car_price_check(
         href = urljoin(str(page.get("url", "")), card.href)
         if not await navigate(href):
             return JevPriceRuntimeResult(PriceExecutionStatus.UNSAFE_ACTION)
-        deal_page = await _read_until(read_page, lambda value: "Total" in value.get("text", ""))
+        # Wait for a fully parsable deal, not just its "Total" heading: production saw the
+        # heading before the amount and terms had rendered (2026-12-02T13:57Z).
+        deal_page = await _read_until(read_page, lambda value: parse_deal_page(
+            str(value.get("text", "")), card, currency) is not None)
         deal = (parse_deal_page(str(deal_page.get("text", "")), card, currency)
                 if deal_page is not None else None)
         if deal is None:

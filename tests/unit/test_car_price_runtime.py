@@ -149,12 +149,22 @@ def search_page(url, cards):
 
 
 def run(pages, decider=None):
+    import booksaver.infrastructure.browser.car_price_runtime as runtime
+
     visited, navigate, read = browse(pages)
     steps = []
-    result = asyncio.run(run_car_price_check(
-        request(), navigate=navigate, read_page=read, decider=decider or Decider(),
-        record=steps.append,
-    ))
+
+    async def no_sleep(_seconds):
+        return None
+
+    real_sleep, runtime.asyncio.sleep = runtime.asyncio.sleep, no_sleep  # type: ignore[assignment]
+    try:
+        result = asyncio.run(run_car_price_check(
+            request(), navigate=navigate, read_page=read, decider=decider or Decider(),
+            record=steps.append,
+        ))
+    finally:
+        runtime.asyncio.sleep = real_sleep  # type: ignore[assignment]
     return result, visited, steps
 
 
@@ -342,3 +352,17 @@ def test_deal_without_desk_evidence_is_not_the_same_desk():
     bare = parse_deal_page(DEAL.replace("Rental counter in terminal\n", ""), card, "EUR")
     assert bare is not None and bare.offer.desk == "unknown"
     assert "desk_type" in car_offer_rejections(booked_facts(), bare.offer)
+
+
+def test_deal_page_is_read_again_until_its_amount_has_rendered():
+    reads = {"deal": 0}
+
+    def pages(url):
+        if url == DEAL_HREF:
+            reads["deal"] += 1
+            text = DEAL if reads["deal"] >= 3 else DEAL.split("Car price breakdown")[0] + "Total"
+            return {"url": url, "title": "Your deal", "text": text, "signIn": False, "cards": []}
+        return search_page(url, [(DEAL_HREF, CARD)])
+
+    result, _, _ = run(pages)
+    assert result.status is PriceExecutionStatus.OBSERVED and reads["deal"] >= 3
