@@ -329,3 +329,22 @@ def test_unreadable_car_facts_on_an_agentic_resync_suspend_monitoring(tmp_path: 
     assert row.observation.car_facts is None
     assert EligibilityReason.MISSING_CAR_FACTS in row.eligibility.reasons
     assert active == []
+
+
+def test_changed_car_terms_without_a_fresh_total_suspend_monitoring(tmp_path: Path) -> None:
+    agentic = {"extraction_method": "agentic_inventory", "stay_facts_verified": True,
+               "property_anchor_verified": True, "booked_total_verified": True}
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        user = SqliteUserRepository(store).get_owner()
+        repo = SqliteAccountReservationRepository(store)
+        _reconcile(repo, user.user_id, "run-1", _car(**agentic))
+        changed = replace(FACTS, inclusions=())
+        _reconcile(repo, user.user_id, "run-2", _car(
+            car_facts=changed, booked_total=None, refundable=None, refund_deadline=None,
+            **{**agentic, "booked_total_verified": False},
+        ))
+        (row,) = repo.list_for_user(user.user_id)
+        active = SqliteBookingRepository(store).list_active_for_user(user.user_id)
+    assert row.observation.car_facts == changed
+    assert row.observation.booked_total is None and row.observation.refund_deadline is None
+    assert not row.eligibility.is_eligible and active == []

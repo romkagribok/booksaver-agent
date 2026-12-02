@@ -1785,6 +1785,11 @@ class SqliteAccountReservationRepository:
                 dates_changed
                 or (observation.room_type or existing["room_type"]) != existing["room_type"]
                 or (observation.occupancy or stored_occupancy) != stored_occupancy
+                # Changed car terms (times, depot, extras) can change the total and deadline.
+                or (
+                    observation.car_facts is not None and existing["car_facts"] is not None
+                    and observation.car_facts.to_json() != existing["car_facts"]
+                )
             )
             booked_total: Money | None
             if observation.booked_total_verified and observation.booked_total is not None:
