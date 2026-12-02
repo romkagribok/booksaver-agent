@@ -288,13 +288,26 @@ async def run_car_price_check(
     facts = ObservedQueryFacts(
         property_name=url_facts["supplier"], property_reference=request.query.property_reference,
         check_in=url_facts["check_in"], check_out=url_facts["check_out"], occupancy=None,
-        currency=next(iter(shown)) if len(shown) == 1 else (
-            url_facts["currency"] if not shown else None),
+        currency=(currency if currency in shown else next(iter(sorted(shown)))) if shown
+        else url_facts["currency"],
         authenticated=not page.get("signIn", True),
         genius="Genius" in str(page.get("text", "")),
         completeness=EvidenceCompleteness.COMPLETE,
     )
     record(f"cards:{len(cards)}")
+    if cards and currency not in shown:
+        # Booking ignored prefcurrency (FR-6): surface the shown currency so validation reports a
+        # currency mismatch; these card prices are evidence only and can never become a saving.
+        record("currency:" + ",".join(sorted(shown)))
+        cheapest = min(cards, key=lambda card: card.price.amount)
+        return JevPriceRuntimeResult(
+            PriceExecutionStatus.OBSERVED,
+            observation=TypedObservation(facts=facts, offers=(ObservedOffer(
+                room_label=cheapest.label, total=cheapest.price, all_in=AllInEvidence.UNKNOWN,
+                refundability=RefundabilityEvidence.UNKNOWN, refundability_text=None,
+                completeness=EvidenceCompleteness.INCOMPLETE,
+            ),), evidence_item_count=9),
+        )
     if not cards:
         text = str(page.get("text", ""))
         record("no_cards:" + ("error" if "something went wrong" in text

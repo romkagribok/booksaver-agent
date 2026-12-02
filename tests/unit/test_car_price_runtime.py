@@ -281,3 +281,18 @@ def test_unreadable_search_or_deals_are_not_reported_as_no_equivalent_rental():
 
     unread, _, steps = run(pages)
     assert unread.status is PriceExecutionStatus.NO_VALID_OBSERVATION and "deal_unread" in steps
+
+
+def test_cards_only_in_another_currency_are_a_currency_mismatch():
+    from booksaver.domain.browser_executor import query_identity_rejection
+
+    usd = CARD.replace("€ 374", "US$374").replace("€ 260", "US$260")
+    result, visited, steps = run(lambda url: search_page(url, [(DEAL_HREF, usd)]))
+    assert result.status is PriceExecutionStatus.OBSERVED and len(visited) == 1
+    assert "currency:USD" in steps
+    observation = result.observation
+    assert observation is not None and observation.facts.currency == "USD"
+    # Identity holds, so validation reaches its currency gate: USD facts for an EUR query.
+    assert query_identity_rejection(request().query, observation.facts) is None
+    assert observation.facts.currency != request().query.currency
+    assert all(offer.all_in.value == "unknown" for offer in observation.offers)
