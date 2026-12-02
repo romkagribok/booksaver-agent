@@ -118,3 +118,62 @@ class CarFacts:
     def label(self) -> str:
         """Short user-facing name: "Budget · Premium (Alfa Romeo Stelvio or similar)"."""
         return f"{self.supplier} · {self.car_class} ({self.model} or similar)"
+
+
+@dataclass(frozen=True, slots=True)
+class CarOffer:
+    """What a search card and its deal page show for one offered rental (ADR-070)."""
+
+    supplier: str
+    pick_up_name: str
+    drop_off_name: str
+    pick_up_local: tuple[int, int, int, int]  # month, day, hour, minute as shown on the deal page
+    drop_off_local: tuple[int, int, int, int]
+    transmission: str
+    shuttle: bool
+    unlimited_mileage: bool
+    free_cancellation: bool
+    payment: str
+    inclusions: tuple[str, ...] = ()
+
+
+def _same(left: str, right: str) -> bool:
+    return " ".join(left.casefold().split()) == " ".join(right.casefold().split())
+
+
+def _local(moment: datetime) -> tuple[int, int, int, int]:
+    return (moment.month, moment.day, moment.hour, moment.minute)
+
+
+def car_offer_rejections(booked: CarFacts, offer: CarOffer) -> tuple[str, ...]:
+    """Every car rule an offer fails, in stable order; empty means equivalent (class aside).
+
+    The car class (same or better) is judged by Jev separately; price and currency by the
+    existing offer gates.
+    """
+    reasons: list[str] = []
+    if not _same(offer.supplier, booked.supplier):
+        reasons.append("supplier")
+    if not _same(offer.pick_up_name, booked.pick_up.name):
+        reasons.append("pick_up_depot")
+    if not _same(offer.drop_off_name, booked.drop_off.name):
+        reasons.append("drop_off_depot")
+    if offer.shuttle != ("shuttle" in booked.pick_up.desk.casefold()):
+        reasons.append("desk_type")
+    if offer.pick_up_local != _local(booked.pick_up_at):
+        reasons.append("pick_up_time")
+    if offer.drop_off_local != _local(booked.drop_off_at):
+        reasons.append("drop_off_time")
+    if offer.transmission != booked.transmission:
+        reasons.append("transmission")
+    # The reservation page does not state mileage, so only unlimited is surely no worse.
+    if not offer.unlimited_mileage:
+        reasons.append("mileage")
+    offered = {" ".join(item.casefold().split()) for item in offer.inclusions}
+    if any(" ".join(item.casefold().split()) not in offered for item in booked.inclusions):
+        reasons.append("inclusions")
+    if not offer.free_cancellation:
+        reasons.append("free_cancellation")
+    if offer.payment != booked.payment:
+        reasons.append("payment")
+    return tuple(reasons)

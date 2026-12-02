@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
+
+from booksaver.domain.browser_executor import (
+    ExecutionLimits,
+    PriceExecutionRequest,
+    PriceExecutionStatus,
+    SessionLeaseReference,
+    TrustedPriceQuery,
+)
+from booksaver.domain.value_objects import StayDates
+from booksaver.infrastructure.browser.car_price_runtime import (
+    car_search_url,
+    parse_car_card,
+    parse_deal_page,
+    run_car_price_check,
+    search_facts,
+)
+from tests.unit.test_car_reservation_facts import booked_facts
+
+CARD = """Booking reward
+SUV
+Alfa Romeo Stelvio 4x4 or similar
+5 seats
+Automatic
+4 checked bags
+Unlimited mileage
+Test Airport
+0 miles from center
+Price includes Snow Chains
+Price for 5 days:
+€ 374
+€ 260
+Free cancellation
+Customer rating 8.2 Very good, for Budget at Test Airport"""
+
+DEAL = """Skip to main content
+Your deal
+Free cancellation up to 48 hours before pick-up
+SUV
+Alfa Romeo Stelvio 4x4 or similar
+Automatic
+Unlimited mileage
+Test Airport
+Price includes Snow Chains
+Pay now
+Customer rating 8.2 Very good, for Budget at Test Airport
+Pick-up and drop-off
+Wed, Jan 27 · 10:00 PM
+Test Airport
+View pick-up instructions
+Mon, Feb 1 · 6:30 PM
+Test Airport
+View drop-off instructions
+Car price breakdown
+Car rental charge
+€ 300.10
+Total
+approx.
+€ 259.95
+EUR prices are approx. You'll pay in USD, because that's your local currency.
+Continue"""
+
+DEAL_HREF = "https://cars.booking.com/package/deal/token-a/1"
+
+
+def request():
+    facts = booked_facts()
+    now = datetime(2026, 12, 2, tzinfo=UTC)
+    return PriceExecutionRequest(
+        execution_id="agentic-car", owner_user_id=4, booking_id="booking-car",
+        query=TrustedPriceQuery(
+            property_name="Budget",
+            property_reference="https://cars.booking.com/my-booking/987654321",
+            stay_dates=StayDates(date(2027, 1, 27), date(2027, 2, 1)), occupancy=None,
+            currency="EUR", room_type="Premium", car_facts=facts,
+        ),
+        session_lease=SessionLeaseReference("lease", 4, "booking-car", "agentic-car",
+                                            now + timedelta(minutes=5)),
+        limits=ExecutionLimits(deadline=now + timedelta(minutes=3)),
+    )
+
+
+def test_search_url_carries_the_booked_rental_and_currency():
+    query = parse_qs(urlsplit(car_search_url(booked_facts(), "EUR")).query)
+    assert query["coordinates"] == ["45.5,8.5"] and query["dropCoordinates"] == ["45.5,8.5"]
+    assert (query["puDay"], query["puMonth"], query["puHour"]) == (["27"], ["1"], ["22"])
+    assert (query["doDay"], query["doMonth"], query["doMinute"]) == (["1"], ["2"], ["30"])
+    assert query["filterCriteria_supplier"] == ["Budget"] and query["prefcurrency"] == ["EUR"]
+    assert search_facts(car_search_url(booked_facts(), "EUR")) == {
+        "check_in": date(2027, 1, 27), "check_out": date(2027, 2, 1),
+        "supplier": "Budget", "currency": "EUR"}
+
+
+def test_card_and_deal_page_are_read_by_code():
+    card = parse_car_card(DEAL_HREF, CARD, "EUR")
+    assert card is not None
+    assert (card.car_class, card.model, card.supplier, card.depot) == (
+        "SUV", "Alfa Romeo Stelvio 4x4", "Budget", "Test Airport")
+    assert card.price.amount == Decimal("260") and card.price.currency == "EUR"
+    assert card.free_cancellation and card.unlimited_mileage and not card.shuttle
+    deal = parse_deal_page(DEAL, card, "EUR")
+    assert deal is not None
+    assert deal.total.amount == Decimal("259.95")
+    assert deal.charge_currency == "USD"
+    assert deal.offer.pick_up_local == (1, 27, 22, 0)
+    assert deal.offer.drop_off_local == (2, 1, 18, 30)
+    assert deal.offer.payment == "pay_now" and deal.offer.inclusions == ("Snow Chains",)
+
+
+def test_card_without_supplier_or_price_is_dropped():
+    assert parse_car_card(DEAL_HREF, CARD.replace("for Budget at Test Airport", ""), "EUR") is None
+    assert parse_car_card(DEAL_HREF, CARD.replace("Price for 5 days:", "Price"), "EUR") is None
+
+
+class Decider:
+    def __init__(self, answer="same", confidence=0.95):
+        self.answer, self.confidence, self.calls = answer, confidence, 0
+
+    async def ask(self, state, questions):
+        self.calls += 1
+        answer = SimpleNamespace(choice=self.answer, confidence=self.confidence)
+        return SimpleNamespace(choice=lambda _key: answer)
+
+
+def browse(pages):
+    visited = []
+
+    async def navigate(url):
+        visited.append(url)
+        return True
+
+    async def read():
+        url = visited[-1]
+        return pages(url)
+
+    return visited, navigate, read
+
+
+def search_page(url, cards):
+    return {"url": url, "title": "Search Results", "text": "results", "signIn": False,
+            "cards": [{"href": href, "text": text} for href, text in cards]}
+
+
+def run(pages, decider=None):
+    visited, navigate, read = browse(pages)
+    steps = []
+    result = asyncio.run(run_car_price_check(
+        request(), navigate=navigate, read_page=read, decider=decider or Decider(),
+        record=steps.append,
+    ))
+    return result, visited, steps
+
+
+def test_cheaper_same_class_deal_becomes_a_proven_offer_without_any_click():
+    other = [
+        ("https://cars.booking.com/package/deal/token-b/2", CARD.replace("for Budget", "for Sixt")),
+        ("https://cars.booking.com/package/deal/token-c/3", CARD.replace("Automatic", "Manual")),
+        ("https://cars.booking.com/package/deal/token-d/4",
+         CARD.replace("0 miles from center", "Shuttle Bus")),
+    ]
+
+    def pages(url):
+        if url == DEAL_HREF:
+            return {"url": url, "title": "Your deal", "text": DEAL, "signIn": False, "cards": []}
+        return search_page(url, [(DEAL_HREF, CARD), *other])
+
+    result, visited, _ = run(pages)
+    assert result.status is PriceExecutionStatus.OBSERVED
+    assert visited[0].startswith("https://cars.booking.com/search-results?") and visited[1:] == [
+        DEAL_HREF]
+    observation = result.observation
+    assert observation is not None and observation.facts.authenticated is True
+    assert observation.facts.property_name == "Budget"
+    assert [(o.room_label, o.total.amount, o.room_match) for o in observation.offers] == [
+        ("SUV (Alfa Romeo Stelvio 4x4 or similar)", Decimal("259.95"), "same")]
+
+
+def test_class_jev_rejects_is_never_opened():
+    def pages(url):
+        return search_page(url, [(DEAL_HREF, CARD)])
+
+    result, visited, _ = run(pages, Decider(answer="neither"))
+    assert result.status is PriceExecutionStatus.OBSERVED and result.observation.offers == ()
+    assert len(visited) == 1
+
+
+def test_deal_failing_a_car_rule_is_not_offered():
+    def pages(url):
+        if url == DEAL_HREF:
+            text = DEAL.replace("Mon, Feb 1 · 6:30 PM", "Mon, Feb 1 · 9:00 AM")
+            return {"url": url, "title": "Your deal", "text": text, "signIn": False, "cards": []}
+        return search_page(url, [(DEAL_HREF, CARD)])
+
+    result, _, steps = run(pages)
+    assert result.observation is not None and result.observation.offers == ()
+    assert "deal_rejected:drop_off_time" in steps
+
+
+def test_human_verification_is_a_bot_wall_and_nothing_else_opens():
+    def pages(url):
+        return {"url": url, "title": "Human Verification", "text": "", "cards": []}
+
+    result, visited, _ = run(pages)
+    assert result.status is PriceExecutionStatus.BOT_WALL and len(visited) == 1
+
+
+def test_car_observation_passes_validation_only_for_the_booked_supplier_and_dates():
+    from dataclasses import replace
+
+    from booksaver.domain.browser_executor import (
+        ValidationRejection,
+        query_identity_rejection,
+    )
+
+    def pages(url):
+        if url == DEAL_HREF:
+            return {"url": url, "title": "Your deal", "text": DEAL, "signIn": False, "cards": []}
+        return search_page(url, [(DEAL_HREF, CARD)])
+
+    observation = run(pages)[0].observation
+    assert observation is not None
+    query = request().query
+    assert query_identity_rejection(query, observation.facts) is None
+    assert query_identity_rejection(
+        query, replace(observation.facts, property_name="Sixt")
+    ) is ValidationRejection.PROPERTY_MISMATCH
+    assert query_identity_rejection(
+        query, replace(observation.facts, check_out=date(2027, 2, 2))
+    ) is ValidationRejection.DATE_MISMATCH

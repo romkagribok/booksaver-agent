@@ -1,0 +1,346 @@
+"""Car-rental price check: signed-in phone search, Jev picks the class, deal pages prove prices.
+
+Jev selects, code proves (ADR-060, ADR-070): cards and deal pages are parsed by code, Jev only
+compares each same-supplier car class with the booked one, and every emitted offer has passed
+the car rules on its own deal page. Nothing is clicked: the runtime only opens the search URL it
+built and deal links read from that page, in the same tab.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+
+from ...domain.browser_executor import (
+    AllInEvidence,
+    EvidenceCompleteness,
+    ObservedOffer,
+    ObservedQueryFacts,
+    PriceExecutionRequest,
+    PriceExecutionStatus,
+    RefundabilityEvidence,
+)
+from ...domain.car_rental import CarFacts, CarOffer, car_offer_rejections
+from ...domain.value_objects import Money
+from ..llm.typesafe_client import choice_question
+from .jev_price_executor import (
+    _MIN_TERM_CONFIDENCE,
+    _UNTRUSTED,
+    JevDecisionPort,
+    JevPriceRuntimeResult,
+    _all_or_fail,
+    parse_money,
+)
+from .price_entry import TypedObservation
+
+MAX_DEAL_PAGES = 3
+MAX_JEV_CARDS = 12
+_WAIT_SECONDS = 25  # one read per second
+_MONTHS = {name: index for index, name in enumerate(
+    ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
+_WHEN = re.compile(
+    r"[A-Z][a-z]{2}, ([A-Z][a-z]{2}) ([0-9]{1,2}) · ([0-9]{1,2}):([0-9]{2}) ([AP]M)")
+_SUPPLIER = re.compile(r"\bfor (.+?) at (.+)$")
+
+CAR_PAGE_JS = r"""(() => {
+ const vis = e => e.isConnected && e.getClientRects().length > 0;
+ const cards = [], seen = new Set();
+ for (const a of document.querySelectorAll('a[href*="/package/deal/"]')) {
+  if (!vis(a) || seen.has(a.href)) continue;
+  seen.add(a.href);
+  cards.push({href: a.href, text: (a.innerText || '').slice(0, 2000)});
+  if (cards.length >= 60) break;
+ }
+ return JSON.stringify({url: location.href, title: document.title,
+   text: (document.body ? document.body.innerText : '').slice(0, 20000), cards,
+   signIn: !!document.querySelector('[data-testid="header-sign-in-button"]')});
+})()"""
+
+
+def car_search_url(facts: CarFacts, currency: str) -> str:
+    """The signed-in phone search for the booked rental, filtered to the booked supplier."""
+    pick, drop = facts.pick_up_at, facts.drop_off_at
+    params = {
+        "coordinates": f"{facts.pick_up.latitude},{facts.pick_up.longitude}",
+        "dropCoordinates": f"{facts.drop_off.latitude},{facts.drop_off.longitude}",
+        "locationName": facts.pick_up.name, "dropLocationName": facts.drop_off.name,
+        "puDay": pick.day, "puMonth": pick.month, "puYear": pick.year,
+        "puHour": pick.hour, "puMinute": pick.minute,
+        "doDay": drop.day, "doMonth": drop.month, "doYear": drop.year,
+        "doHour": drop.hour, "doMinute": drop.minute,
+        # shortcut: driver age is not on the reservation page; 30 is Booking's standard band.
+        "driversAge": 30,
+        "filterCriteria_supplier": facts.supplier,
+        "prefcurrency": currency, "preflang": "en-us",
+    }
+    return f"https://cars.booking.com/search-results?{urlencode(params)}"
+
+
+def search_facts(url: str) -> dict[str, Any] | None:
+    """Dates, supplier and currency from the search page's own URL (never from page text)."""
+    query = {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
+    try:
+        return {
+            "check_in": date(int(query["puYear"]), int(query["puMonth"]), int(query["puDay"])),
+            "check_out": date(int(query["doYear"]), int(query["doMonth"]), int(query["doDay"])),
+            "supplier": query.get("filterCriteria_supplier"),
+            "currency": query.get("prefcurrency"),
+        }
+    except (KeyError, ValueError):
+        return None
+
+
+def _lines(text: str) -> list[str]:
+    return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+
+
+@dataclass(frozen=True, slots=True)
+class CarCard:
+    href: str
+    car_class: str
+    model: str
+    supplier: str
+    depot: str
+    transmission: str
+    shuttle: bool
+    unlimited_mileage: bool
+    free_cancellation: bool
+    price: Money
+    lines: tuple[str, ...]
+
+    @property
+    def label(self) -> str:
+        return f"{self.car_class} ({self.model} or similar)"
+
+
+def parse_car_card(href: str, text: str, currency: str) -> CarCard | None:
+    """One result card; anything unreadable drops the card (fail closed)."""
+    lines = _lines(text)
+    model_index = next((i for i, line in enumerate(lines) if line.endswith(" or similar")), None)
+    supplier = next((_SUPPLIER.search(line) for line in lines if _SUPPLIER.search(line)), None)
+    transmission = next((line.casefold() for line in lines if line in {"Automatic", "Manual"}),
+                        None)
+    if not model_index or supplier is None or transmission is None:
+        return None
+    prices = []
+    if "Price for" in text:
+        start = next(i for i, line in enumerate(lines) if line.startswith("Price for"))
+        for line in lines[start + 1:start + 4]:
+            parsed = parse_money(line, currency)
+            if parsed is None:
+                break
+            prices.append(parsed)
+    if not prices:
+        return None
+    price = prices[-1]  # the last amount is the discounted price shown to this user
+    return CarCard(
+        href=href, car_class=lines[model_index - 1],
+        model=lines[model_index].removesuffix(" or similar"),
+        supplier=supplier[1].strip(), depot=supplier[2].strip(), transmission=transmission,
+        shuttle="Shuttle Bus" in lines, unlimited_mileage="Unlimited mileage" in lines,
+        free_cancellation="Free cancellation" in lines,
+        price=Money(amount=price.amount, currency=price.currency), lines=tuple(lines[:12]),
+    )
+
+
+def _when(line: str) -> tuple[int, int, int, int] | None:
+    match = _WHEN.fullmatch(line)
+    if match is None or match[1] not in _MONTHS:
+        return None
+    hour = int(match[3]) % 12 + (12 if match[5] == "PM" else 0)
+    return (_MONTHS[match[1]], int(match[2]), hour, int(match[4]))
+
+
+@dataclass(frozen=True, slots=True)
+class DealPage:
+    offer: CarOffer
+    total: Money
+    cancellation_line: str
+    charge_currency: str | None
+
+
+def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
+    """The deal page's exact total and terms; None when any required part is missing."""
+    lines = _lines(text)
+    total = None
+    if "Total" in lines:
+        after = lines[lines.index("Total") + 1:lines.index("Total") + 3]
+        after = [line for line in after if line != "approx."]
+        total = parse_money(after[0], currency) if after else None
+    cancellation = next((line for line in lines if line.startswith("Free cancellation")), None)
+    payment = ("pay_now" if "Pay now" in lines
+               else "pay_at_pickup" if "Pay at pick-up" in lines else None)
+    label = "Pick-up and drop-off"
+    section = lines[lines.index(label):] if label in lines else []
+    times = [(i, _when(line)) for i, line in enumerate(section) if _when(line) is not None]
+    if total is None or cancellation is None or payment is None or len(times) < 2:
+        return None
+    (pick_index, pick_local), (drop_index, drop_local) = times[0], times[1]
+    if pick_index + 1 >= len(section) or drop_index + 1 >= len(section):
+        return None
+    supplier = next((_SUPPLIER.search(line) for line in lines if _SUPPLIER.search(line)), None)
+    charge = next((m[1] for line in lines
+                   if (m := re.search(r"You'll pay in ([A-Z]{3})\b", line))), None)
+    offer = CarOffer(
+        supplier=supplier[1].strip() if supplier else card.supplier,
+        pick_up_name=section[pick_index + 1], drop_off_name=section[drop_index + 1],
+        pick_up_local=pick_local, drop_off_local=drop_local,  # type: ignore[arg-type]
+        transmission=card.transmission, shuttle="Shuttle Bus" in lines,
+        unlimited_mileage="Unlimited mileage" in lines, free_cancellation=True, payment=payment,
+        inclusions=tuple(
+            part.strip() for line in lines if line.startswith("Price includes ")
+            for part in re.split(r",| and ", line.removeprefix("Price includes ")) if part.strip()
+        ),
+    )
+    return DealPage(offer, Money(amount=total.amount, currency=total.currency), cancellation,
+                    charge if charge != currency else None)
+
+
+Navigate = Callable[[str], Awaitable[bool]]
+ReadPage = Callable[[], Awaitable[dict[str, Any] | None]]
+
+
+async def _read_until(
+    read: ReadPage, ready: Callable[[dict[str, Any]], bool],
+) -> dict[str, Any] | None:
+    page = None
+    for _ in range(_WAIT_SECONDS):
+        page = await read()
+        if page is not None and (ready(page) or page.get("title") == "Human Verification"):
+            return page
+        await asyncio.sleep(1)
+    return page
+
+
+async def _class_matches(
+    booked: CarFacts, cards: list[CarCard], decider: JevDecisionPort,
+) -> dict[str, str]:
+    """Same or better car class than booked, asked twice and agreed surely (as ADR-065)."""
+    labels = list(dict.fromkeys(card.label for card in cards))[:MAX_JEV_CARDS]
+    if not labels:
+        return {}
+    questions = {
+        f"c{index}": choice_question(
+            {
+                "question": "Compared with the booked rental car, is this offered car the same "
+                "car class, a better one, or neither? Offered car: " + label,
+                "hint": "Classes are named differently across pages, for example 'Premium' and "
+                "'SUV'; use the model, seats and size.",
+                "rules": _UNTRUSTED,
+            },
+            {
+                "same": "The same class of car, possibly named differently",
+                "better": "Clearly better: a larger or higher class with at least the same seats",
+                "neither": "Smaller, fewer seats, a different kind of vehicle, or unclear",
+            },
+        )
+        for index, label in enumerate(labels)
+    }
+    state = {"booked_car": f"{booked.car_class} ({booked.model} or similar)"}
+    first, second = await _all_or_fail([decider.ask(state, questions) for _ in range(2)])
+    matches: dict[str, str] = {}
+    for index, label in enumerate(labels):
+        answers = (first.choice(f"c{index}"), second.choice(f"c{index}"))
+        if (answers[0].choice == answers[1].choice in {"same", "better"}
+                and min(answer.confidence for answer in answers) >= _MIN_TERM_CONFIDENCE):
+            matches[label] = answers[0].choice
+    return matches
+
+
+async def run_car_price_check(
+    request: PriceExecutionRequest,
+    *,
+    navigate: Navigate,
+    read_page: ReadPage,
+    decider: JevDecisionPort,
+    record: Callable[[str], None],
+) -> JevPriceRuntimeResult:
+    """One car price check inside an already authenticated, guarded browser episode."""
+    booked = request.query.car_facts
+    assert booked is not None
+    currency = request.query.currency
+    if not await navigate(car_search_url(booked, currency)):
+        return JevPriceRuntimeResult(PriceExecutionStatus.UNSAFE_ACTION)
+    page = await _read_until(read_page, lambda value: bool(value.get("cards"))
+                             or "something went wrong" in value.get("text", "")
+                             or "No results" in value.get("text", ""))
+    if page is None:
+        record("no_page")
+        return JevPriceRuntimeResult(PriceExecutionStatus.NO_VALID_OBSERVATION)
+    if page.get("title") == "Human Verification":
+        record("bot_wall")
+        return JevPriceRuntimeResult(PriceExecutionStatus.BOT_WALL)
+    url_facts = search_facts(str(page.get("url", "")))
+    if url_facts is None:
+        record("search_url_changed")
+        return JevPriceRuntimeResult(PriceExecutionStatus.NO_VALID_OBSERVATION)
+    cards = [card for raw in page.get("cards", [])
+             if (card := parse_car_card(str(raw.get("href", "")), str(raw.get("text", "")),
+                                        currency)) is not None]
+    shown = {card.price.currency for card in cards}
+    facts = ObservedQueryFacts(
+        property_name=url_facts["supplier"], property_reference=request.query.property_reference,
+        check_in=url_facts["check_in"], check_out=url_facts["check_out"], occupancy=None,
+        currency=next(iter(shown)) if len(shown) == 1 else (
+            url_facts["currency"] if not shown else None),
+        authenticated=not page.get("signIn", True),
+        genius="Genius" in str(page.get("text", "")),
+        completeness=EvidenceCompleteness.COMPLETE,
+    )
+    record(f"cards:{len(cards)}")
+    # Card-level rules first, so Jev is asked only about plausible same-supplier cars.
+    plausible = [
+        card for card in cards
+        if card.price.currency == currency and card.free_cancellation and card.unlimited_mileage
+        and card.transmission == booked.transmission
+        and card.supplier.casefold() == booked.supplier.casefold()
+        and card.depot.casefold() == booked.pick_up.name.casefold()
+        and card.shuttle == ("shuttle" in booked.pick_up.desk.casefold())
+    ]
+    record(f"plausible:{len(plausible)}")
+    matches = await _class_matches(booked, sorted(plausible, key=lambda c: c.price.amount), decider)
+    chosen = sorted((card for card in plausible if card.label in matches),
+                    key=lambda c: c.price.amount)[:MAX_DEAL_PAGES]
+    offers: list[ObservedOffer] = []
+    for card in chosen:
+        href = urljoin(str(page.get("url", "")), card.href)
+        if not await navigate(href):
+            return JevPriceRuntimeResult(PriceExecutionStatus.UNSAFE_ACTION)
+        deal_page = await _read_until(read_page, lambda value: "Total" in value.get("text", ""))
+        deal = (parse_deal_page(str(deal_page.get("text", "")), card, currency)
+                if deal_page is not None else None)
+        if deal is None:
+            record("deal_unread")
+            continue
+        rejected = car_offer_rejections(booked, deal.offer)
+        if rejected:
+            record("deal_rejected:" + ",".join(rejected))
+            continue
+        offers.append(ObservedOffer(
+            room_label=card.label, total=deal.total, all_in=AllInEvidence.EXPLICIT,
+            refundability=RefundabilityEvidence.EXPLICIT_REFUNDABLE,
+            refundability_text=deal.cancellation_line, completeness=EvidenceCompleteness.COMPLETE,
+            room_match=matches[card.label],
+        ))
+    record(f"offers:{len(offers)}")
+    return JevPriceRuntimeResult(
+        PriceExecutionStatus.OBSERVED,
+        observation=TypedObservation(facts=facts, offers=tuple(offers),
+                                     evidence_item_count=9 + len(offers) * 6),
+    )
+
+
+def decode_page(value: object) -> dict[str, Any] | None:
+    if not isinstance(value, str) or len(value) > 200_000:
+        return None
+    try:
+        page = json.loads(value)
+    except json.JSONDecodeError:
+        return None
+    return page if isinstance(page, dict) else None

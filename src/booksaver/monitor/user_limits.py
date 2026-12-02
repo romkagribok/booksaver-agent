@@ -7,7 +7,6 @@ from threading import RLock
 
 from booksaver.domain.models import Booking
 from booksaver.domain.user import User
-from booksaver.domain.value_objects import ProductType
 
 Clock = Callable[[], datetime]
 
@@ -95,10 +94,7 @@ def build_check_plan(
     skipped: list[tuple[int, Booking]] = []
 
     for user in users:
-        # shortcut: cars are stored but not price-checked until bolt 123
-        bookings = [
-            b for b in bookings_by_user.get(user.user_id, ()) if b.product_type is ProductType.HOTEL
-        ]
+        bookings = list(bookings_by_user.get(user.user_id, ()))
         if not bookings:
             continue
         if checks_today.get(user.user_id, 0) >= max_checks_per_user_per_day:

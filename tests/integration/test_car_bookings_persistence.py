@@ -171,7 +171,7 @@ def test_a_car_and_a_hotel_never_merge(tmp_path: Path) -> None:
     assert rows == [("hotel", "Hotel Example")]
 
 
-def test_check_plan_excludes_car_bookings(tmp_path: Path) -> None:
+def test_check_plan_includes_car_bookings(tmp_path: Path) -> None:
     with SqliteStore(tmp_path / "booksaver.db") as store:
         user = SqliteUserRepository(store).get_owner()
         _reconcile(
@@ -189,7 +189,7 @@ def test_check_plan_excludes_car_bookings(tmp_path: Path) -> None:
     plan = build_check_plan([owner], {user.user_id: bookings}, {}, 10)
 
     assert len(bookings) == 2
-    assert [b.product_type for _, b in plan.ordered] == [ProductType.HOTEL]
+    assert sorted(b.product_type.value for _, b in plan.ordered) == ["car", "hotel"]
 
 
 def _v26_database(path: Path) -> None:

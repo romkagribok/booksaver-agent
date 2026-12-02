@@ -92,7 +92,6 @@ from booksaver.domain.user_session import (
     UserSessionHealth,
     UserSessionSnapshot,
 )
-from booksaver.domain.value_objects import ProductType
 from booksaver.infrastructure.notifications.routing import (
     OwnerBookingNotifierResolver,
     resolve_telegram_chat_id,
@@ -809,8 +808,6 @@ class CheckCoordinator:
                         booking = bookings.get_by_id(booking_id)
                         if (
                             booking is None
-                            # shortcut: cars are stored but not price-checked until bolt 123
-                            or booking.product_type is not ProductType.HOTEL
                             or bookings.get_owner_user_id(booking_id) != user.user_id
                             or all(
                                 active.booking_id != booking_id

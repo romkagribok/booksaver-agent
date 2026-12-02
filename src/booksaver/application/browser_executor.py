@@ -262,7 +262,7 @@ class OwnerBoundAgenticPriceCheck:
         session_material: bytes,
         limits: ExecutionLimits | None = None,
     ) -> PriceExecutionOutcome:
-        if booking.occupancy is None:
+        if booking.occupancy is None and booking.car_facts is None:
             raise ValueError("agentic price checks require registered occupancy")
         execution_id = f"agentic-{uuid.uuid4().hex}"
         lease = self._leases.issue(
@@ -283,6 +283,7 @@ class OwnerBoundAgenticPriceCheck:
                 occupancy=booking.occupancy,
                 currency=booking.baseline_price.currency,
                 room_type=booking.room_type.label,
+                car_facts=booking.car_facts,
             ),
             session_lease=lease,
             limits=limits or ExecutionLimits(deadline=now + timedelta(seconds=180)),

@@ -179,3 +179,45 @@ def test_grouped_car_pages_are_marked_and_get_their_facts():
     assert marked[1].product_type is ProductType.HOTEL and marked[1].car_facts is None
     unread = _with_car_facts((observed,), [dict(payload, car_facts="unknown")])
     assert unread[0].product_type is ProductType.CAR and unread[0].car_facts is None
+
+
+def booked_facts():
+    return CarFacts.from_json(parse()["car_facts"])  # type: ignore[index]
+
+
+def matching_offer(**changes):
+    from booksaver.domain.car_rental import CarOffer
+
+    base = dict(
+        supplier="Budget", pick_up_name="Test Airport", drop_off_name="Test Airport",
+        pick_up_local=(1, 27, 22, 0), drop_off_local=(2, 1, 18, 30), transmission="automatic",
+        shuttle=False, unlimited_mileage=True, free_cancellation=True, payment="pay_now",
+        inclusions=("snow chains", "Extra"),
+    )
+    base.update(changes)
+    return CarOffer(**base)
+
+
+def test_matching_offer_passes_every_car_rule():
+    from booksaver.domain.car_rental import car_offer_rejections
+
+    assert car_offer_rejections(booked_facts(), matching_offer()) == ()
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({"supplier": "Sixt"}, "supplier"),
+    ({"pick_up_name": "Test Airport T2"}, "pick_up_depot"),
+    ({"drop_off_name": "Other City"}, "drop_off_depot"),
+    ({"shuttle": True}, "desk_type"),
+    ({"pick_up_local": (1, 27, 10, 0)}, "pick_up_time"),
+    ({"drop_off_local": (2, 2, 18, 30)}, "drop_off_time"),
+    ({"transmission": "manual"}, "transmission"),
+    ({"unlimited_mileage": False}, "mileage"),
+    ({"inclusions": ()}, "inclusions"),
+    ({"free_cancellation": False}, "free_cancellation"),
+    ({"payment": "pay_at_pickup"}, "payment"),
+])
+def test_each_car_rule_rejects_an_otherwise_matching_offer(changes, reason):
+    from booksaver.domain.car_rental import car_offer_rejections
+
+    assert car_offer_rejections(booked_facts(), matching_offer(**changes)) == (reason,)

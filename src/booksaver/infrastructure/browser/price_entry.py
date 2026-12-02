@@ -98,6 +98,8 @@ def _map_extracted_observation(raw: Mapping[str, Any]) -> TypedObservation:
 
 def build_trusted_search_url(request: PriceExecutionRequest) -> str:
     query = request.query
+    if query.occupancy is None:
+        raise ValueError("a hotel search needs occupancy")
     params = {
         "ss": query.property_name,
         "checkin": query.stay_dates.check_in.isoformat(),
@@ -118,14 +120,17 @@ def build_trusted_search_url(request: PriceExecutionRequest) -> str:
 def _price_entry_url(request: PriceExecutionRequest) -> tuple[str, str]:
     """Prefer a trusted canonical property page; retain name-only search compatibility."""
 
+    occupancy = request.query.occupancy
+    if occupancy is None:
+        raise ValueError("a hotel price entry needs occupancy")
     parsed = urlsplit(request.query.property_reference.strip())
     if parsed.scheme.casefold() == "https" and parsed.hostname:
         params = {
             "checkin": request.query.stay_dates.check_in.isoformat(),
             "checkout": request.query.stay_dates.check_out.isoformat(),
-            "group_adults": str(request.query.occupancy.adults),
-            "group_children": str(request.query.occupancy.children),
-            "no_rooms": str(request.query.occupancy.rooms),
+            "group_adults": str(occupancy.adults),
+            "group_children": str(occupancy.children),
+            "no_rooms": str(occupancy.rooms),
             "selected_currency": request.query.currency,
         }
         candidate = urlunsplit(
