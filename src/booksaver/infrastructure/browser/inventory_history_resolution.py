@@ -38,7 +38,8 @@ async def resolve_inventory_history_return(
             source_url = await browser_session.get_current_page_url()
             if (
                 not isinstance(source_url, str) or not 1 <= len(source_url) <= 4_000
-                or inventory_page_kind(source_url) not in {"trip", "reservation_detail", "car_detail"}
+                or inventory_page_kind(source_url)
+                not in {"trip", "reservation_detail", "car_detail"}
             ):
                 return None
 
