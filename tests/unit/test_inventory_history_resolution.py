@@ -278,3 +278,11 @@ def test_repeated_history_reads_reuse_pool_without_actor_pages_or_root_client() 
     asyncio.run(repeat())
     assert session.pool_calls == [("private-focus", False)] * 20
     assert calls == [{"params": {}, "session_id": "private-cdp"}] * 20
+
+
+def test_car_page_returns_to_its_trip() -> None:
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en-us"
+    session, _ = _session(_history(ROOT, TRIP, car), source=car)
+    result = _resolve(session)
+    assert result is not None
+    assert (result.source_url, result.target_url) == (car, TRIP)
