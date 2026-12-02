@@ -192,15 +192,22 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
         supplier=supplier[1].strip() if supplier else card.supplier,
         pick_up_name=section[pick_index + 1], drop_off_name=section[drop_index + 1],
         pick_up_local=pick_local, drop_off_local=drop_local,  # type: ignore[arg-type]
-        transmission=card.transmission, shuttle="Shuttle Bus" in lines,
+        # The deal page's own terms win; the card only fills what the deal page omits.
+        transmission=next((line.casefold() for line in lines if line in {"Automatic", "Manual"}),
+                          card.transmission),
+        shuttle="Shuttle Bus" in lines,
         unlimited_mileage="Unlimited mileage" in lines, free_cancellation=True, payment=payment,
-        inclusions=tuple(dict.fromkeys(
-            part.strip() for line in [*lines, *card.lines] if line.startswith("Price includes ")
-            for part in re.split(r",| and ", line.removeprefix("Price includes ")) if part.strip()
-        )),
+        inclusions=_inclusions(lines) or _inclusions(list(card.lines)),
     )
     return DealPage(offer, Money(amount=total.amount, currency=total.currency), cancellation,
                     charge if charge != currency else None)
+
+
+def _inclusions(lines: list[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(
+        part.strip() for line in lines if line.startswith("Price includes ")
+        for part in re.split(r",| and ", line.removeprefix("Price includes ")) if part.strip()
+    ))
 
 
 Navigate = Callable[[str], Awaitable[bool]]

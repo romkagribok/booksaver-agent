@@ -296,3 +296,17 @@ def test_cards_only_in_another_currency_are_a_currency_mismatch():
     assert query_identity_rejection(request().query, observation.facts) is None
     assert observation.facts.currency != request().query.currency
     assert all(offer.all_in.value == "unknown" for offer in observation.offers)
+
+
+def test_deal_page_terms_override_the_card():
+    card = parse_car_card(DEAL_HREF, CARD, "EUR")
+    assert card is not None
+    manual = parse_deal_page(DEAL.replace("Automatic", "Manual"), card, "EUR")
+    gps = parse_deal_page(
+        DEAL.replace("Price includes Snow Chains", "Price includes GPS"), card, "EUR")
+    assert manual is not None and manual.offer.transmission == "manual"
+    assert gps is not None and gps.offer.inclusions == ("GPS",)
+    from booksaver.domain.car_rental import car_offer_rejections
+
+    assert "transmission" in car_offer_rejections(booked_facts(), manual.offer)
+    assert "inclusions" in car_offer_rejections(booked_facts(), gps.offer)
