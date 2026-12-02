@@ -2,7 +2,7 @@
 unit: 002-car-price-check
 intent: 044-car-rental-checks
 created: "2026-12-02T04:19:49Z"
-last_updated: "2026-12-02T05:21:50Z"
+last_updated: "2026-12-02T14:30:00Z"
 ---
 
 # Construction Log: 002-car-price-check
@@ -36,3 +36,6 @@ last_updated: "2026-12-02T05:21:50Z"
 | 2026-12-02T04:19:49Z | 123-car-price-check | started | Human checkpoints skipped under the standing waiver (CLAUDE.local.md point 4) |
 | 2026-12-02T04:30:56Z | 123-car-price-check | staging failure | No cards (guard blocked the challenge script); empty observed result invalid |
 | 2026-12-02T05:21:07Z | 123-car-price-check | tested | Live check: 50 cards, 12 plausible, deal proven and rejected (missing snow chains); no saving, as intended |
+| 2026-12-02T13:57:45Z | 123-car-price-check | production defect | First production car check: `cards:50 \| plausible:12 \| deal_unread` → extraction_failed. Staging replay at 14:22Z read the same deal (rejected for inclusions): intermittent. The deal wait accepted the "Total" heading before the amount rendered |
+| 2026-12-02T14:30:00Z | 123-car-price-check | fixed | Deal wait now requires a fully parsable deal page (up to 25 s); released as a follow-up |
+
