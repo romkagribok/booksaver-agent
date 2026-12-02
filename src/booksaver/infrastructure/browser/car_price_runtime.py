@@ -145,7 +145,7 @@ def parse_car_card(href: str, text: str, currency: str) -> CarCard | None:
         supplier=supplier[1].strip(), depot=supplier[2].strip(), transmission=transmission,
         shuttle="Shuttle Bus" in lines, unlimited_mileage="Unlimited mileage" in lines,
         free_cancellation="Free cancellation" in lines,
-        price=Money(amount=price.amount, currency=price.currency), lines=tuple(lines[:12]),
+        price=Money(amount=price.amount, currency=price.currency), lines=tuple(lines[:40]),
     )
 
 
@@ -174,12 +174,13 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
         after = [line for line in after if line != "approx."]
         total = parse_money(after[0], currency) if after else None
     cancellation = next((line for line in lines if line.startswith("Free cancellation")), None)
-    payment = ("pay_now" if "Pay now" in lines
-               else "pay_at_pickup" if "Pay at pick-up" in lines else None)
+    # Booking labels pay-at-pick-up offers explicitly; some deal pages state no timing at all,
+    # and then the price is paid now.
+    payment = "pay_at_pickup" if "Pay at pick-up" in lines + list(card.lines) else "pay_now"
     label = "Pick-up and drop-off"
     section = lines[lines.index(label):] if label in lines else []
     times = [(i, _when(line)) for i, line in enumerate(section) if _when(line) is not None]
-    if total is None or cancellation is None or payment is None or len(times) < 2:
+    if total is None or cancellation is None or len(times) < 2:
         return None
     (pick_index, pick_local), (drop_index, drop_local) = times[0], times[1]
     if pick_index + 1 >= len(section) or drop_index + 1 >= len(section):
@@ -193,10 +194,10 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
         pick_up_local=pick_local, drop_off_local=drop_local,  # type: ignore[arg-type]
         transmission=card.transmission, shuttle="Shuttle Bus" in lines,
         unlimited_mileage="Unlimited mileage" in lines, free_cancellation=True, payment=payment,
-        inclusions=tuple(
-            part.strip() for line in lines if line.startswith("Price includes ")
+        inclusions=tuple(dict.fromkeys(
+            part.strip() for line in [*lines, *card.lines] if line.startswith("Price includes ")
             for part in re.split(r",| and ", line.removeprefix("Price includes ")) if part.strip()
-        ),
+        )),
     )
     return DealPage(offer, Money(amount=total.amount, currency=total.currency), cancellation,
                     charge if charge != currency else None)

@@ -239,3 +239,31 @@ def test_car_observation_passes_validation_only_for_the_booked_supplier_and_date
     assert query_identity_rejection(
         query, replace(observation.facts, check_out=date(2027, 2, 2))
     ) is ValidationRejection.DATE_MISMATCH
+
+
+def test_deal_page_without_summary_block_uses_the_card():
+    lean = """Your deal
+Free cancellation up to 48 hours before pick-up
+Rental counter in terminal
+Included in the price
+Unlimited mileage
+Budget offers a range of extras (like additional drivers and car seats) on the next page.
+Pick-up and drop-off
+Wed, Jan 27 · 10:00 PM
+Test Airport
+View pick-up instructions
+Mon, Feb 1 · 6:30 PM
+Test Airport
+View drop-off instructions
+Total
+approx.
+€ 321.49"""
+    card = parse_car_card(DEAL_HREF, CARD, "EUR")
+    assert card is not None
+    deal = parse_deal_page(lean, card, "EUR")
+    assert deal is not None and deal.total.amount == Decimal("321.49")
+    assert deal.offer.payment == "pay_now" and deal.offer.supplier == "Budget"
+    assert deal.offer.inclusions == ("Snow Chains",) and not deal.offer.shuttle
+    pay_later = parse_car_card(DEAL_HREF, CARD + "\nPay at pick-up", "EUR")
+    assert pay_later is not None
+    assert parse_deal_page(lean, pay_later, "EUR").offer.payment == "pay_at_pickup"  # type: ignore[union-attr]
