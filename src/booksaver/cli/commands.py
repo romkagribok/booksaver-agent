@@ -223,6 +223,8 @@ def cmd_config_show(args: argparse.Namespace) -> int:
     print(f"agentic_browser.disclosure   : {agentic.disclosure_version}")
     print(f"remote_auth.enabled          : {remote_auth.enabled}")
     print(f"remote_auth.public_url       : {remote_auth.public_url or '(not set)'}")
+    worker_url = remote_auth.browser_worker_url or "(not set: in-process browser)"
+    print(f"remote_auth.browser_worker   : {worker_url}")
     smtp = "(set)" if os.environ.get("BOOKSAVER_SMTP_PASSWORD") else "(not set)"
     tg = "(set)" if os.environ.get("BOOKSAVER_TELEGRAM_BOT_TOKEN") else "(not set)"
     typesafe = "(set)" if os.environ.get("BOOKSAVER_TYPESAFE_API_KEY") else "(not set)"
@@ -320,6 +322,16 @@ def cmd_bookings_trace(args: argparse.Namespace) -> int:
 
 
 # ── run ───────────────────────────────────────────────────────────────────────
+
+
+def cmd_login_worker(args: argparse.Namespace) -> int:
+    del args
+    import logging
+
+    from booksaver.infrastructure.remote_auth.login_worker import run_worker
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    return run_worker()
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -1186,6 +1198,13 @@ def create_parser() -> argparse.ArgumentParser:
     # run
     p_run = sub.add_parser("run", help="Start the daemon (foreground; Ctrl-C or SIGTERM to stop)")
     p_run.set_defaults(func=cmd_run)
+
+    # login-worker
+    p_worker = sub.add_parser(
+        "login-worker",
+        help="Run the isolated /connect login browser worker (no config, no secrets)",
+    )
+    p_worker.set_defaults(func=cmd_login_worker)
 
     # auth
     p_auth = sub.add_parser("auth", help="Per-user Booking.com session commands")

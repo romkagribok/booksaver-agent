@@ -193,6 +193,8 @@ class RemoteAuthSettings:
     telegram_init_max_age_seconds: int = 300
     novnc_root: Path = Path("/usr/share/novnc")
     display: str = ":99"
+    # Isolated login worker (ADR-067); unset keeps the in-process browser for development.
+    browser_worker_url: str | None = None
 
     def __post_init__(self) -> None:
         if self.enabled:
@@ -228,6 +230,21 @@ class RemoteAuthSettings:
             raise ValueError("remote_auth.telegram_init_max_age_seconds must be between 60 and 900")
         if not self.display.startswith(":") or not self.display[1:].isdigit():
             raise ValueError("remote_auth.display must look like ':99'")
+        if self.browser_worker_url is not None:
+            worker = urlparse(self.browser_worker_url)
+            if (
+                worker.scheme != "http"
+                or not worker.hostname
+                or worker.username is not None
+                or worker.password is not None
+                or worker.path not in {"", "/"}
+                or worker.query
+                or worker.fragment
+            ):
+                raise ValueError(
+                    "remote_auth.browser_worker_url must be an http origin such as "
+                    "'http://booksaver-login:7000'"
+                )
 
     @property
     def base_url(self) -> str:
