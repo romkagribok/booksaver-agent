@@ -52,7 +52,7 @@ Story file paths are relative to `memory-bank/intents/{intent}/units/`.
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
 | `US-015` | Add a second booking platform | Future | Ready | `005-extensibility-future/stories/001-add-a-second-booking-platform.md` |
-| `US-016` | Support non-hotel product types | Future | Ready | `005-extensibility-future/stories/002-support-non-hotel-product-types.md` |
+| `US-016` | Support non-hotel product types | Future | Superseded by 044-car-rental-checks | `005-extensibility-future/stories/002-support-non-hotel-product-types.md` |
 
 ## 002-agentic-search-monitor
 
@@ -1004,3 +1004,31 @@ Run the `/connect` login browser in its own container with no secrets or data (i
 | `US-283` | The login browser runs in a fresh, locked-down container with nothing to steal | Login isolation | Planned | `001-isolated-login-browser/stories/001-fresh-locked-down-login-container.md` |
 | `US-284` | The daemon drives the remote login browser and pulls only cookies | Login isolation | Planned | `001-isolated-login-browser/stories/002-daemon-drives-remote-login-browser.md` |
 | `US-285` | Only the daemon's own browser decides that a login worked | Login isolation | Planned | `001-isolated-login-browser/stories/003-daemon-decides-login-success.md` |
+
+## 044-car-rental-checks
+
+Monitor Booking.com car rentals like hotels: sync, signed-in checks, car equivalence, alerts (GitHub issue #1; supersedes US-016).
+
+### 001-car-reservation-sync
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-286` | Car pages load signed in | Car rental | Planned | `001-car-reservation-sync/stories/001-car-pages-load-signed-in.md` |
+| `US-287` | A car rental is stored as a booking | Car rental | Planned | `001-car-reservation-sync/stories/002-car-rental-is-a-booking.md` |
+| `US-288` | Account sync reads upcoming car rentals | Car rental | Planned | `001-car-reservation-sync/stories/003-sync-reads-car-rentals.md` |
+| `US-289` | `/bookings` and the CLI list show cars | Car rental | Planned | `001-car-reservation-sync/stories/004-bookings-list-shows-cars.md` |
+
+### 002-car-price-check
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-290` | The car search opens at the booked rental in the booked currency | Car rental | Planned | `002-car-price-check/stories/001-search-opens-at-booked-rental.md` |
+| `US-291` | Jev picks matching cars and code proves the deal price | Car rental | Planned | `002-car-price-check/stories/002-jev-picks-code-proves-deal.md` |
+| `US-292` | Car equivalence rules decide a saving | Car rental | Planned | `002-car-price-check/stories/003-car-equivalence-rules.md` |
+
+### 003-car-alerts-and-surfaces
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-293` | Car savings alert tells the user to review it in Booking.com | Car rental | Planned | `003-car-alerts-and-surfaces/stories/001-car-savings-alert.md` |
+| `US-294` | Checks, savings, `/checknow` and notices name the car | Car rental | Planned | `003-car-alerts-and-surfaces/stories/002-commands-and-notices-show-cars.md` |

@@ -14,6 +14,7 @@ from enum import Enum
 from urllib.parse import urlsplit
 
 from .agent import LLMUsage
+from .car_rental import CarFacts
 from .meal_plan import MAX_MEAL_PLAN_TEXT
 from .model_policy import UsdAmount
 from .value_objects import Money, Occupancy, StayDates
@@ -139,12 +140,16 @@ class TrustedPriceQuery:
     property_name: str
     property_reference: str
     stay_dates: StayDates
-    occupancy: Occupancy
+    occupancy: Occupancy | None
     currency: str
     # The booked room type, so the executor can ask which offered room it is (ADR-064).
     room_type: str | None = None
+    # A car rental's facts (ADR-068); a car query has no occupancy.
+    car_facts: CarFacts | None = None
 
     def __post_init__(self) -> None:
+        if (self.occupancy is None) != (self.car_facts is not None):
+            raise ValueError("a hotel query needs occupancy and a car query needs car facts")
         object.__setattr__(
             self,
             "property_name",
@@ -499,6 +504,18 @@ def query_identity_rejection(
 ) -> ValidationRejection | None:
     """The page must be the requested property, stay and party before any result counts."""
 
+    if query.car_facts is not None:
+        # A car search is identified by its dates and supplier; each offer's depot, times and
+        # terms are proven by the car rules before it is emitted (ADR-070).
+        if facts.property_name is None or (
+            facts.property_name.casefold() != query.car_facts.supplier.casefold()
+        ):
+            return ValidationRejection.PROPERTY_MISMATCH
+        if (facts.check_in, facts.check_out) != (
+            query.stay_dates.check_in, query.stay_dates.check_out
+        ):
+            return ValidationRejection.DATE_MISMATCH
+        return None
     if not _property_reference_matches(query, facts) or facts.property_name is None:
         return ValidationRejection.PROPERTY_MISMATCH
     # A matching Booking.com link proves the hotel; a name-only booking needs the exact name.

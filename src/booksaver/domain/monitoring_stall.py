@@ -16,6 +16,7 @@ _HOLD_REASONS = frozenset({
     EligibilityReason.MISSING_ROOM_TYPE,
     EligibilityReason.MISSING_OCCUPANCY,
     EligibilityReason.REFUNDABILITY_UNKNOWN,
+    EligibilityReason.MISSING_CAR_FACTS,
 })
 
 
@@ -65,6 +66,7 @@ _MISSING_LABELS = {
     EligibilityReason.MISSING_ROOM_TYPE: "room type",
     EligibilityReason.MISSING_OCCUPANCY: "number of guests",
     EligibilityReason.REFUNDABILITY_UNKNOWN: "refund terms",
+    EligibilityReason.MISSING_CAR_FACTS: "car details",
 }
 
 

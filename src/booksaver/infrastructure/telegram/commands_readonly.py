@@ -39,7 +39,7 @@ from booksaver.infrastructure.persistence.sqlite_store import (
 from .client import TelegramBotClient
 from .command_catalog import help_text
 from .inventory_messages import empty_upcoming_message, refresh_failure_guidance
-from .plain_text import day, failure_text, moment, money, stay, versus_paid
+from .plain_text import car_rental, day, failure_text, moment, money, stay, versus_paid
 from .router import CallbackRouter, CommandRouter, IncomingCallback, IncomingCommand
 
 Reply = Callable[[int, str], None]
@@ -79,6 +79,8 @@ _ELIGIBILITY_LABELS = {
     EligibilityReason.MISSING_OCCUPANCY: "occupancy unavailable",
     EligibilityReason.MISSING_BOOKED_TOTAL: "booked total unavailable",
     EligibilityReason.NOT_OBSERVED: "not present in the latest complete account refresh",
+    EligibilityReason.MISSING_CAR_FACTS: "car rental details unavailable",
+    EligibilityReason.REFUND_DEADLINE_PASSED: "free cancellation has ended",
 }
 
 
@@ -363,6 +365,18 @@ def register_readonly_commands(
                 if item.refundable is True and item.refund_deadline is not None
                 else ""
             )
+            if item.car_facts is not None:
+                # A car rental: supplier and car instead of a property, times instead of meals.
+                details = "".join(f"  {line}\n" for line in car_rental(item.car_facts))
+                entries.append(
+                    f"{item.car_facts.label}\n"
+                    f"  Confirmation: {item.confirmation_id or 'unavailable'}\n"
+                    f"{details}"
+                    f"  {total} · {item.lifecycle.value}\n"
+                    f"{cancellation}"
+                    f"  {eligibility}"
+                )
+                continue
             entries.append(
                 f"{name}\n"
                 f"  Confirmation: {item.confirmation_id or 'unavailable'}\n"
@@ -442,7 +456,7 @@ def register_readonly_commands(
         for opp in opportunities[:10]:
             booking = bookings.get(opp.booking_id)
             title = (
-                f"{booking.property.name} · "
+                f"{booking.display_name} · "
                 f"{stay(booking.stay_dates.check_in, booking.stay_dates.check_out)}"
                 if booking is not None else "A booking you no longer have"
             )
@@ -488,7 +502,7 @@ def register_readonly_commands(
             )
         booking = owned[resolved_booking_id]
         title = (
-            f"{booking.property.name} · "
+            f"{booking.display_name} · "
             f"{stay(booking.stay_dates.check_in, booking.stay_dates.check_out)}"
         )
         if not results:
@@ -530,7 +544,7 @@ def register_readonly_commands(
                     [
                         {
                             "text": (
-                                f"{booking.property.name[:35]} · "
+                                f"{booking.display_name[:35]} · "
                                 f"{booking.stay_dates.check_in:%b %d}–"
                                 f"{booking.stay_dates.check_out:%b %d}"
                             ),

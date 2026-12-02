@@ -1,0 +1,38 @@
+---
+unit: 002-car-price-check
+intent: 044-car-rental-checks
+created: "2026-12-02T04:19:49Z"
+last_updated: "2026-12-02T05:21:50Z"
+---
+
+# Construction Log: 002-car-price-check
+
+## Original Plan
+
+**From Inception**: 1 bolt planned
+**Planned Date**: 2026-12-02
+
+| Bolt ID | Stories | Type |
+|---------|---------|------|
+| 123-car-price-check | US-290, US-291, US-292 | simple-construction-bolt |
+
+## Replanning History
+
+| Date | Action | Change | Reason | Approved |
+|------|--------|--------|--------|----------|
+| 2026-12-02 | amend | Currency via `prefcurrency`, not the picker; at most three deal pages | Bolt plan (FR-6 and FR-7 amendments) | Engineering, under the standing waiver |
+| 2026-12-02 | amend | Guard allows `*.edge.sdk.awswaf.com` | Car search results need Booking's challenge script (staging) | Engineering; ADR-069 amended |
+
+## Current Bolt Structure
+
+| Bolt ID | Stories | Status | Changed |
+|---------|---------|--------|---------|
+| 123-car-price-check | US-290, US-291, US-292 | tested on staging; awaiting release | 2026-12-02T05:21:50Z |
+
+## Execution History
+
+| Date | Bolt | Event | Details |
+|------|------|-------|---------|
+| 2026-12-02T04:19:49Z | 123-car-price-check | started | Human checkpoints skipped under the standing waiver (CLAUDE.local.md point 4) |
+| 2026-12-02T04:30:56Z | 123-car-price-check | staging failure | No cards (guard blocked the challenge script); empty observed result invalid |
+| 2026-12-02T05:21:07Z | 123-car-price-check | tested | Live check: 50 cards, 12 plausible, deal proven and rejected (missing snow chains); no saving, as intended |

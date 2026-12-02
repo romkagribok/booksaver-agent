@@ -1,6 +1,6 @@
 ---
 last_updated: 2026-12-02T03:15:01Z
-total_decisions: 67
+total_decisions: 70
 ---
 
 # Decision Index
@@ -639,3 +639,28 @@ Use this to find relevant prior decisions when working on related features.
 - **Path**: `bolts/110-jev-classifies-trip-cards/adr-066-jev-classifies-trip-cards.md`
 - **Summary**: Jev classifies each trip card (stay active/completed/cancelled, other booking, not a booking; asked twice, 0.8); the count check, cards to open and skips use the classes; unclassified cards are opened; code words only when TypeSafe is unavailable.
 - **Read when**: Changing how trip cards are classified, counted, skipped or opened during discovery.
+
+### ADR-068: A car rental is a booking; its own facts sit in one checked JSON column
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 122-car-reservation-sync (car-reservation-sync)
+- **Path**: `bolts/122-car-reservation-sync/adr-068-car-rentals-are-bookings.md`
+- **Summary**: `bookings.product_type` allows `car`; generic columns carry supplier, reservation URL, local dates, class, total and refund deadline; depots, times, model, transmission, inclusions and payment timing are `car_facts` JSON (valid for cars, NULL for hotels). Code reads car pages from Apollo and fixed labels; no Jev. Car pages are the `car_detail` inventory kind.
+- **Read when**: Adding or reading car rentals, changing the bookings schema, or adding another product type.
+
+### ADR-069: The browser never replays the login's AWS WAF token; no CAPTCHA is ever solved
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 122-car-reservation-sync (car-reservation-sync)
+- **Path**: `bolts/122-car-reservation-sync/adr-069-no-replayed-waf-token.md`
+- **Summary**: Session bootstrap drops `aws-waf-token*` cookies so Booking's silent challenge issues a fresh token to the headless browser; CAPTCHA pages end the run and CAPTCHA hosts stay blocked; Booking's silent-challenge script host (`*.edge.sdk.awswaf.com`) is allowed because car search results need it.
+- **Read when**: Changing session cookie restoration, the network guard's AWS WAF hosts, or handling bot walls.
+
+### ADR-070: A cheaper car rental counts only from the same supplier, desk, times and terms
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 123-car-price-check (car-price-check)
+- **Path**: `bolts/123-car-price-check/adr-070-car-equivalence.md`
+- **Summary**: Car offers must match supplier, depots, desk type, local times, transmission, unlimited mileage, booked inclusions, free cancellation and payment timing (code, on the deal page); Jev judges same-or-better class (twice, 0.8); price and currency use the existing gates. Signed-in phone search by coordinates, supplier and prefcurrency; at most three deal pages, no clicks.
+- **Read when**: Changing how car offers are found, compared or proven.
+

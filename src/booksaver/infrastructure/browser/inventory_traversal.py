@@ -31,6 +31,14 @@ def inventory_page_kind(url: str) -> str | None:
     if not BrowserUseActionGuard.observable_url(url):
         return None
     parsed = urlsplit(url)
+    if (
+        parsed.hostname == "cars.booking.com"
+        and not parsed.fragment
+        and re.fullmatch(r"/my-booking/[0-9]+", parsed.path)
+        and set(parse_qs(parsed.query, keep_blank_values=True, max_num_fields=2)) <= {"preflang"}
+    ):
+        # A car reservation page, reached only from a trip card (ADR-068).
+        return "car_detail"
     if parsed.hostname != "secure.booking.com" or parsed.fragment:
         return None
     query = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=200)

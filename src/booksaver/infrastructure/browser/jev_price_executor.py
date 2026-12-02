@@ -805,6 +805,9 @@ class LocalJevPriceRuntime:
         else:
             self._host.verified_mobile_session = None
 
+        if request.query.car_facts is not None:
+            return await self._execute_car(request, session, decider, meter)
+
         self._host.failure_stage = "price_navigation"
         meter.record_action()
         entry, entry_kind = _price_entry_url(request)
@@ -861,6 +864,52 @@ class LocalJevPriceRuntime:
             observation=observation,
             refreshed_session=self._refreshed_session,
         )
+
+    async def _execute_car(
+        self, request: PriceExecutionRequest, session: Any, decider: JevDecisionPort,
+        meter: ExecutionMeter,
+    ) -> JevPriceRuntimeResult:
+        """Car rentals: guarded same-tab GETs only; parsing and rules in car_price_runtime."""
+        from .car_price_runtime import CAR_PAGE_JS, decode_page, run_car_price_check
+
+        diagnostics = self._episode.diagnostics
+        diagnostics.entry_kind = "car_search"
+        diagnostics.stage = "car"
+        self._host.failure_stage = "car_price"
+
+        async def navigate(url: str) -> bool:
+            if not self._guard.observable_url(url):
+                return False
+            meter.record_action()
+            await session.navigate_to(url, new_tab=False)
+            return await self._invariant(session)
+
+        async def read_page() -> dict[str, Any] | None:
+            try:
+                cdp_session = await session.get_or_create_cdp_session(target_id=None, focus=False)
+                response = await cdp_session.cdp_client.send.Runtime.evaluate(
+                    params={"expression": CAR_PAGE_JS, "returnByValue": True},
+                    session_id=cdp_session.session_id,
+                )
+            except Exception:
+                diagnostics.snapshot_errors += 1
+                return None
+            value = response.get("result", {}).get("value") if isinstance(response, dict) else None
+            return decode_page(value)
+
+        result = await run_car_price_check(
+            request, navigate=navigate, read_page=read_page, decider=decider,
+            record=diagnostics.steps.append,
+        )
+        diagnostics.stage = "done"
+        if result.status is PriceExecutionStatus.UNSAFE_ACTION or self._host.dialog_rejected:
+            return self._unsafe(non_allowlisted=True)
+        if result.status is PriceExecutionStatus.OBSERVED:
+            return JevPriceRuntimeResult(
+                result.status, observation=result.observation,
+                refreshed_session=self._refreshed_session,
+            )
+        return result
 
     @staticmethod
     async def _current_url(session: Any) -> str | None:

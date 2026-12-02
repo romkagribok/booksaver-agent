@@ -8,8 +8,9 @@ from datetime import UTC, date, datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from .car_rental import CarFacts
 from .meal_plan import MealPlan
-from .value_objects import Money, Occupancy
+from .value_objects import Money, Occupancy, ProductType
 
 if TYPE_CHECKING:
     from .browser_resilience import TerminalBrowserDiagnosis
@@ -48,6 +49,8 @@ class EligibilityReason(Enum):
     MISSING_OCCUPANCY = "missing_occupancy"
     MISSING_BOOKED_TOTAL = "missing_booked_total"
     NOT_OBSERVED = "not_observed"
+    MISSING_CAR_FACTS = "missing_car_facts"
+    REFUND_DEADLINE_PASSED = "refund_deadline_passed"
 
 
 class SynchronizationTrigger(Enum):
@@ -314,10 +317,15 @@ class ReservationObservation:
     booked_total_source: str = "code"
     # True only when a code-owned reader parsed stay, room, occupancy and refund facts.
     stay_facts_verified: bool = False
+    product_type: ProductType = ProductType.HOTEL
+    # Car-only facts (ADR-068); None for hotels and for car pages that could not be read fully.
+    car_facts: CarFacts | None = None
 
     def __post_init__(self) -> None:
         if not self.remote_id.strip():
             raise ValueError("Remote reservation identity must be non-empty")
+        if self.car_facts is not None and self.product_type is not ProductType.CAR:
+            raise ValueError("Only car reservations carry car facts")
         if self.check_in is not None and self.check_out is not None:
             if self.check_out <= self.check_in:
                 raise ValueError("Reservation check-out must be after check-in")
@@ -490,7 +498,15 @@ def evaluate_eligibility(
         reasons.append(EligibilityReason.MISSING_STAY_DATES)
     if not observation.room_type:
         reasons.append(EligibilityReason.MISSING_ROOM_TYPE)
-    if observation.occupancy is None:
+    if observation.product_type is ProductType.CAR:
+        # A car has no occupancy; its own facts and a future refund deadline are required.
+        if observation.car_facts is None:
+            reasons.append(EligibilityReason.MISSING_CAR_FACTS)
+        if observation.refundable is True and observation.refund_deadline is None:
+            reasons.append(EligibilityReason.REFUNDABILITY_UNKNOWN)
+        elif observation.refund_deadline is not None and observation.refund_deadline < current_date:
+            reasons.append(EligibilityReason.REFUND_DEADLINE_PASSED)
+    elif observation.occupancy is None:
         reasons.append(EligibilityReason.MISSING_OCCUPANCY)
     if observation.booked_total is None:
         reasons.append(EligibilityReason.MISSING_BOOKED_TOTAL)

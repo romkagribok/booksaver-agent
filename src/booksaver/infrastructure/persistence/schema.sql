@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS invite_codes (
 CREATE TABLE IF NOT EXISTS bookings (
     booking_id       TEXT    PRIMARY KEY,
     platform         TEXT    NOT NULL CHECK(platform = 'booking_com'),
-    product_type     TEXT    NOT NULL CHECK(product_type = 'hotel'),
+    product_type     TEXT    NOT NULL CHECK(product_type IN ('hotel', 'car')),
     confirmation_id  TEXT    NOT NULL,
     property_name    TEXT    NOT NULL,
     property_ref     TEXT    NOT NULL,
@@ -65,6 +65,12 @@ CREATE TABLE IF NOT EXISTS bookings (
     meal_plan        TEXT,
     -- v23: 'jev' when Jev filled the baseline total that code could not read (ADR-060).
     baseline_source  TEXT NOT NULL DEFAULT 'code',
+    -- v27: car rentals (intent 044, ADR-068). JSON of CarFacts; NULL for hotels.
+    car_facts        TEXT,
+    CHECK(
+        (product_type = 'hotel' AND car_facts IS NULL)
+        OR (product_type = 'car' AND car_facts IS NOT NULL AND json_valid(car_facts))
+    ),
     UNIQUE(user_id, confirmation_id)
 );
 
@@ -149,6 +155,9 @@ CREATE TABLE IF NOT EXISTS account_reservations (
     meal_plan_text          TEXT NOT NULL DEFAULT '',
     -- v23: 'jev' when Jev filled the booked total that code could not read (ADR-060).
     booked_total_source     TEXT NOT NULL DEFAULT 'code',
+    -- v27: 'car' rows carry car_facts (JSON of CarFacts); hotels keep the defaults.
+    product_type            TEXT NOT NULL DEFAULT 'hotel' CHECK(product_type IN ('hotel', 'car')),
+    car_facts               TEXT,
     UNIQUE(user_id, remote_key_hash)
 );
 

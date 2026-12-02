@@ -14,6 +14,7 @@ class Platform(Enum):
 
 class ProductType(Enum):
     HOTEL = "hotel"
+    CAR = "car"
 
 
 @dataclass(frozen=True)

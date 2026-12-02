@@ -265,6 +265,7 @@ def cmd_bookings_list(args: argparse.Namespace) -> int:
             if item.booked_total is not None
             else "unavailable"
         )
+        name = item.car_facts.label if item.car_facts is not None else item.property_name
         eligibility = (
             "eligible"
             if reservation.eligibility.is_eligible
@@ -273,7 +274,7 @@ def cmd_bookings_list(args: argparse.Namespace) -> int:
         print(
             f"{reservation.account_reservation_id[:8]:8}  "
             f"{(item.confirmation_id or 'unavailable')[:20]:20}  "
-            f"{(item.property_name or 'unavailable')[:25]:25}  "
+            f"{(name or 'unavailable')[:25]:25}  "
             f"{str(item.check_in or 'unknown'):10}  "
             f"{str(item.check_out or 'unknown'):10}  "
             f"{total:>14}  "

@@ -2,7 +2,7 @@
 
 **Intent:** `001-booksaver-agent-mvp`  
 **Unit:** `005-extensibility-future`  
-**Status:** Ready  
+**Status:** Superseded by intent 044-car-rental-checks (2026-12-02)  
 **Tag:** Future  
 **Former grouping:** Future extensibility (stories not implemented in MVP)
 

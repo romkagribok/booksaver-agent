@@ -59,6 +59,13 @@ class CodeOwnedSessionBootstrap:
             normalized = domain.lstrip(".").casefold()
             if normalized != "booking.com" and not normalized.endswith(".booking.com"):
                 raise ValueError("session cookie is outside Booking.com")
+            # The login browser minted this AWS WAF token for its own fingerprint; replayed here
+            # it makes cars.booking.com answer every page with a CAPTCHA (ADR-069). Booking's
+            # silent challenge issues a fresh one for this browser.
+            if str(item.get("name", "")).startswith("aws-waf-token"):
+                continue
             cookies.append(dict(item))
+        if not cookies:
+            raise ValueError("session material must contain cookies")
         return cookies
 

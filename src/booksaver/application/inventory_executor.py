@@ -463,7 +463,10 @@ def _merge_compatible(
     left: ObservedReservation,
     right: ObservedReservation,
 ) -> ObservedReservation | None:
-    if left.scope is not right.scope:
+    if left.scope is not right.scope or left.product_type is not right.product_type:
+        return None
+    car_facts, compatible = _merge_optional(left.car_facts, right.car_facts)
+    if not compatible:
         return None
     left_lifecycle = (
         None if left.lifecycle is ReservationLifecycle.UNKNOWN else left.lifecycle
@@ -541,6 +544,7 @@ def _merge_compatible(
         refundability_text=refundability_text,
         refund_deadline=refund_deadline,
         occupancy=occupancy,
+        car_facts=car_facts,
         all_in=all_in,
         refundability=refundability,
         booked_total_verified=left.booked_total_verified and right.booked_total_verified,
@@ -621,4 +625,6 @@ def _to_reservation_observation(
         ),
         booked_total_source=observed.booked_total_source,
         stay_facts_verified=observed.stay_facts_verified,
+        product_type=observed.product_type,
+        car_facts=observed.car_facts,
     )
