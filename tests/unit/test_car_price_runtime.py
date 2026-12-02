@@ -178,7 +178,7 @@ def test_cheaper_same_class_deal_becomes_a_proven_offer_without_any_click():
     assert observation is not None and observation.facts.authenticated is True
     assert observation.facts.property_name == "Budget"
     assert [(o.room_label, o.total.amount, o.room_match) for o in observation.offers] == [
-        ("SUV (Alfa Romeo Stelvio 4x4 or similar)", Decimal("259.95"), "same")]
+        ("SUV (Alfa Romeo Stelvio 4x4 or similar) · charged in USD", Decimal("259.95"), "same")]
 
 
 def test_class_jev_rejects_is_never_opened():

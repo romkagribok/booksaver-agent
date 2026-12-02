@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -58,6 +59,11 @@ class Booking:
     baseline_source: str = "code"
     # Car-only facts (ADR-068); None for hotels.
     car_facts: CarFacts | None = None
+
+    @builtins.property  # the `property` field shadows the builtin inside this class
+    def display_name(self) -> str:
+        """What users read: the car label for a rental, the property name for a hotel."""
+        return self.car_facts.label if self.car_facts is not None else self.property.name
 
     @classmethod
     def create(

@@ -65,6 +65,7 @@ _MISSING_LABELS = {
     EligibilityReason.MISSING_ROOM_TYPE: "room type",
     EligibilityReason.MISSING_OCCUPANCY: "number of guests",
     EligibilityReason.REFUNDABILITY_UNKNOWN: "refund terms",
+    EligibilityReason.MISSING_CAR_FACTS: "car details",
 }
 
 

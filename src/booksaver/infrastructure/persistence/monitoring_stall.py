@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import date, datetime
 
 from booksaver.domain.account_sync import EligibilityReason, EligibilityStatus
+from booksaver.domain.car_rental import CarFacts
 from booksaver.domain.check_result import CheckOutcome, FailureCode
 from booksaver.domain.monitoring_stall import MonitoredReservation, StallReason
 from booksaver.infrastructure.persistence.sqlite_store import SqliteStore
@@ -41,10 +42,10 @@ class SqliteMonitoringStallRepository:
                    r.eligibility_reasons, r.first_observed_at, r.last_sync_run_id,
                    (SELECT MAX(h.checked_at) FROM check_history h
                      WHERE h.booking_id = r.monitoring_booking_id
-                       AND (h.outcome = ? OR h.failure_code = ?)) AS last_conclusive
+                       AND (h.outcome = ? OR h.failure_code = ?)) AS last_conclusive,
+                   r.car_facts
             FROM account_reservations r
             WHERE r.user_id = ? AND r.remote_lifecycle = 'upcoming' AND r.check_out > ?
-              AND r.product_type = 'hotel'
             """,
             (
                 CheckOutcome.SUCCESS.value,
@@ -56,7 +57,9 @@ class SqliteMonitoringStallRepository:
         return tuple(
             MonitoredReservation(
                 reservation_key=row[0],
-                property_name=row[1] or "Your reservation",
+                property_name=(
+                    CarFacts.from_json(row[7]).label if row[7] else row[1] or "Your reservation"
+                ),
                 eligibility=EligibilityStatus(row[2]),
                 eligibility_reasons=frozenset(
                     EligibilityReason(value) for value in json.loads(row[3] or "[]")

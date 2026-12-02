@@ -327,8 +327,10 @@ async def run_car_price_check(
         if rejected:
             record("deal_rejected:" + ",".join(rejected))
             continue
+        label = card.label + (f" · charged in {deal.charge_currency}"
+                              if deal.charge_currency else "")
         offers.append(ObservedOffer(
-            room_label=card.label, total=deal.total, all_in=AllInEvidence.EXPLICIT,
+            room_label=label, total=deal.total, all_in=AllInEvidence.EXPLICIT,
             refundability=RefundabilityEvidence.EXPLICIT_REFUNDABLE,
             refundability_text=deal.cancellation_line, completeness=EvidenceCompleteness.COMPLETE,
             room_match=matches[card.label],

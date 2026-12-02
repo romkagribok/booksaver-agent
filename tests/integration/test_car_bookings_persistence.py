@@ -299,3 +299,17 @@ def test_migrated_bookings_schema_equals_the_fresh_schema(tmp_path: Path) -> Non
             ) == 1
         expected = [True, True, False, False, False, False, False, False]
         assert _constraint_probe(migrated.conn) == _constraint_probe(fresh.conn) == expected
+
+
+def test_stall_watch_names_the_car(tmp_path: Path) -> None:
+    from booksaver.infrastructure.persistence.monitoring_stall import (
+        SqliteMonitoringStallRepository,
+    )
+
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        user = SqliteUserRepository(store).get_owner()
+        _reconcile(SqliteAccountReservationRepository(store), user.user_id, "run-1", _car())
+        watched = SqliteMonitoringStallRepository(store).list_upcoming(user.user_id, NOW.date())
+    assert [item.property_name for item in watched] == [
+        _car().car_facts.label  # type: ignore[union-attr]
+    ]

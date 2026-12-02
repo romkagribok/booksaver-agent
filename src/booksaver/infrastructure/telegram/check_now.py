@@ -69,7 +69,7 @@ def register_check_now_command(
         result = completion.result
         if result is None:
             return "The live check could not be completed. Please try again later."
-        name = completion.property_name or booking.property.name
+        name = completion.property_name or booking.display_name
         paid = booking.baseline_price
         if result.outcome is CheckOutcome.SUCCESS and result.live_price is not None:
             live = result.live_price
@@ -102,7 +102,7 @@ def register_check_now_command(
         if coordinator.after_inventory_sync(telegram_user_id, _start_after_sync):
             return (
                 "Your reservations are still loading from Booking.com. "
-                f"I'll start checking {booking.property.name} as soon as that finishes."
+                f"I'll start checking {booking.display_name} as soon as that finishes."
             )
         return _start(telegram_user_id, chat_id, booking)
 
@@ -123,7 +123,7 @@ def register_check_now_command(
             )
         if admission is ImmediateAdmission.STOPPING:
             return "BookSaver is shutting down; no new check was started."
-        return f"Checking {booking.property.name} now. I'll send the result here."
+        return f"Checking {booking.display_name} now. I'll send the result here."
 
     def _send_picker(telegram_user_id: int, chat_id: int) -> None:
         bookings = _owned_active(telegram_user_id)
@@ -139,7 +139,7 @@ def register_check_now_command(
                 [
                     {
                         "text": (
-                            f"{booking.property.name[:35]} · "
+                            f"{booking.display_name[:35]} · "
                             f"{booking.stay_dates.check_in:%b %d}–"
                             f"{booking.stay_dates.check_out:%b %d}"
                         ),

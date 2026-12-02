@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from booksaver.domain.car_rental import CarDepot, CarFacts
 from booksaver.domain.check_result import CheckOutcome, CheckResult
 from booksaver.domain.meal_plan import MealPlan
 from booksaver.domain.mobile_web import GeniusEvidence, PriceSourceProvenance
@@ -45,6 +46,11 @@ def render_alert(
     cheaper. Unknown/absent `session_mode` (every pre-US-035 caller) omits
     the line, matching prior behavior exactly.
     """
+    if booking.car_facts is not None:
+        return _render_car_alert(
+            opportunity, booking, booking.car_facts, session_mode, price_source,
+            offer_room, offer_room_better,
+        )
     saved = opportunity.amount_saved
     subject = (
         f"BookSaver: save {saved.amount} {saved.currency} "
@@ -97,6 +103,59 @@ def render_alert(
         f"Review and make any reservation changes directly in Booking.com. BookSaver "
         f"will observe the updated account state during the next refresh; it never "
         f"cancels or books reservations.\n"
+    )
+    return subject, body
+
+
+def _render_car_alert(
+    opportunity: SavingsOpportunity,
+    booking: Booking,
+    facts: CarFacts,
+    session_mode: SessionMode | None,
+    price_source: PriceSourceProvenance | None,
+    offer_car: str | None,
+    offer_car_better: bool,
+) -> tuple[str, str]:
+    """A car rental's alert: supplier, car, times and terms; no rooms, meals or links."""
+    saved = opportunity.amount_saved
+    subject = (
+        f"BookSaver: save {saved.amount} {saved.currency} "
+        f"({opportunity.percent_saved}%) on your {facts.supplier} car rental"
+    )
+    live = f"Live price   : {opportunity.live_price.amount} {opportunity.live_price.currency}"
+    if session_mode is SessionMode.LOGGED_OUT:
+        live += "  (public rate — member deals may be cheaper)"
+    if price_source is not None:
+        live += "\nChecked as   : signed in to your Booking.com account"
+        if price_source.genius_evidence is GeniusEvidence.APPLIED_OR_PRESENT:
+            live += "\nGenius       : Genius prices were shown"
+    kind = "a better car" if offer_car_better else "same class, named differently"
+    offer = f"Car (offer)  : {offer_car} ({kind})\n" if offer_car else ""
+    def at(moment: datetime, depot: CarDepot) -> str:
+        place = f"{depot.name} ({depot.desk})" if depot.desk else depot.name
+        return f"{moment.day} {moment:%b %Y}, {moment:%H:%M} · {place}"
+
+    pick_up, drop_off = at(facts.pick_up_at, facts.pick_up), at(facts.drop_off_at, facts.drop_off)
+    body = (
+        f"Savings opportunity found for your Booking.com car rental.\n"
+        f"\n"
+        f"Car (yours)  : {facts.label}\n"
+        f"{offer}"
+        f"Confirmation : {booking.confirmation_id.value}\n"
+        f"Pick-up      : {pick_up}\n"
+        f"Drop-off     : {drop_off}\n"
+        f"\n"
+        f"You paid     : {opportunity.baseline_price.amount} "
+        f"{opportunity.baseline_price.currency}\n"
+        f"{live}\n"
+        f"You save     : {saved.amount} {saved.currency} ({opportunity.percent_saved}%)\n"
+        f"\n"
+        f"The cheaper offer is from {facts.supplier} with free cancellation, the same pick-up "
+        f"and drop-off desk and times, transmission and included extras, and unlimited "
+        f"mileage.\n"
+        f"\n"
+        f"Review and make any changes directly in Booking.com. BookSaver will see the updated "
+        f"reservation at the next refresh; it never cancels or books.\n"
     )
     return subject, body
 

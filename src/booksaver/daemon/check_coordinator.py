@@ -863,7 +863,7 @@ class CheckCoordinator:
                     completion = ImmediateCompletion(
                         ImmediateCompletionKind.RESULT,
                         result=result,
-                        property_name=current_booking.property.name,
+                        property_name=current_booking.display_name,
                     )
         except Exception:
             logger.exception("Immediate check worker failed for booking %s", booking_id)

@@ -456,7 +456,7 @@ def register_readonly_commands(
         for opp in opportunities[:10]:
             booking = bookings.get(opp.booking_id)
             title = (
-                f"{booking.property.name} · "
+                f"{booking.display_name} · "
                 f"{stay(booking.stay_dates.check_in, booking.stay_dates.check_out)}"
                 if booking is not None else "A booking you no longer have"
             )
@@ -502,7 +502,7 @@ def register_readonly_commands(
             )
         booking = owned[resolved_booking_id]
         title = (
-            f"{booking.property.name} · "
+            f"{booking.display_name} · "
             f"{stay(booking.stay_dates.check_in, booking.stay_dates.check_out)}"
         )
         if not results:
@@ -544,7 +544,7 @@ def register_readonly_commands(
                     [
                         {
                             "text": (
-                                f"{booking.property.name[:35]} · "
+                                f"{booking.display_name[:35]} · "
                                 f"{booking.stay_dates.check_in:%b %d}–"
                                 f"{booking.stay_dates.check_out:%b %d}"
                             ),

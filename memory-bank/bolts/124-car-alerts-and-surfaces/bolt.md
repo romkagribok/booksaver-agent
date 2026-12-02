@@ -3,15 +3,18 @@ id: 124-car-alerts-and-surfaces
 unit: 003-car-alerts-and-surfaces
 intent: 044-car-rental-checks
 type: simple-construction-bolt
-status: planned
+status: in-progress
 stories:
   - 001-car-savings-alert
   - 002-commands-and-notices-show-cars
 created: "2026-12-02T02:47:58Z"
-started: null
+started: "2026-12-02T05:23:05Z"
 completed: null
-current_stage: null
-stages_completed: []
+current_stage: implement
+stages_completed:
+  - name: plan
+    completed: "2026-12-02T05:23:05Z"
+    artifact: implementation-plan.md
 requires_bolts: 
   - 123-car-price-check
 enables_bolts: []
@@ -48,7 +51,7 @@ Human stage checkpoints are skipped under the owner's standing waiver (CLAUDE.lo
 
 ## Stages
 
-- [ ] **1. Plan**: Pending → implementation-plan.md
+- [x] **1. Plan**: Complete → implementation-plan.md
 - [ ] **2. Implement**: Pending → implementation-walkthrough.md
 - [ ] **3. Test**: Pending → test-walkthrough.md
 

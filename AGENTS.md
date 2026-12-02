@@ -3,7 +3,7 @@
 ## Product and current state
 
 BookSaver Agent is a self-hosted Python daemon/CLI and private Telegram bot. It monitors refundable
-Booking.com hotel reservations, detects cheaper equivalent offers through browser
+Booking.com hotel reservations and free-cancellation car rentals, detects cheaper equivalent offers through browser
 automation with bounded Jev model assistance, and reports savings while users manage reservations directly
 in Booking.com.
 
@@ -30,9 +30,11 @@ production in `requirements.lock`, and explained in `memory-bank/standards/tech-
 
 ## Non-negotiable boundaries
 
-- Booking.com hotels only; registered and candidate offers must be refundable.
-- Equivalence requires the same property, stay dates, room type, and occupancy, and the same or a
-  better meal plan (ADR-057).
+- Booking.com hotels and car rentals only; registered and candidate offers must be refundable.
+- Hotel equivalence requires the same property, stay dates, room type, and occupancy, and the same
+  or a better meal plan (ADR-057). Car equivalence requires the same supplier, desk, local times,
+  transmission, included extras and payment timing, unlimited mileage and the same or a better
+  class (ADR-070).
 - Compare currency-aligned, all-in bookable totals; fail closed on ambiguity.
 - Never autonomously cancel, reserve, purchase, pay, or submit a final booking action.
 - Never orchestrate a rebooking workflow; users act independently in Booking.com.
