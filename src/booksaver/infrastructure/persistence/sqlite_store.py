@@ -44,6 +44,7 @@ from booksaver.domain.browser_executor import (
     QualificationStatus,
     english_booking_property_identity,
 )
+from booksaver.domain.car_rental import CarFacts
 from booksaver.domain.check_result import (
     CheckOutcome,
     CheckResult,
@@ -79,7 +80,7 @@ from booksaver.domain.value_objects import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 _SCHEMA_SQL = Path(__file__).parent / "schema.sql"
 _MACHINE_CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 
@@ -732,6 +733,74 @@ def _migrate_v26(conn: sqlite3.Connection) -> None:
     conn.execute("DROP TABLE IF EXISTS desktop_trial_readings")
 
 
+def _migrate_v27(conn: sqlite3.Connection) -> None:
+    """Allow car rentals (intent 044, ADR-068): rebuild `bookings`, extend reservations."""
+
+    # Same rebuild dance as _migrate_v7: other tables REFERENCE bookings(booking_id).
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys=OFF")
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(bookings)")}
+    if columns and "car_facts" not in columns:
+        conn.execute(
+            """
+            CREATE TABLE bookings_v27 (
+                booking_id       TEXT    PRIMARY KEY,
+                platform         TEXT    NOT NULL CHECK(platform = 'booking_com'),
+                product_type     TEXT    NOT NULL CHECK(product_type IN ('hotel', 'car')),
+                confirmation_id  TEXT    NOT NULL,
+                property_name    TEXT    NOT NULL,
+                property_ref     TEXT    NOT NULL,
+                check_in         TEXT    NOT NULL,
+                check_out        TEXT    NOT NULL CHECK(check_out > check_in),
+                room_type        TEXT    NOT NULL,
+                baseline_amount  TEXT    NOT NULL,
+                baseline_currency TEXT   NOT NULL,
+                refundable       INTEGER NOT NULL CHECK(refundable = 1),
+                refund_note      TEXT    NOT NULL DEFAULT '',
+                refund_deadline  TEXT,
+                registered_at    TEXT    NOT NULL,
+                status           TEXT    NOT NULL DEFAULT 'active',
+                occ_adults       INTEGER CHECK(occ_adults IS NULL OR occ_adults >= 1),
+                occ_children     INTEGER CHECK(occ_children IS NULL OR occ_children >= 0),
+                occ_rooms        INTEGER CHECK(occ_rooms IS NULL OR occ_rooms >= 1),
+                user_id          INTEGER NOT NULL REFERENCES users(user_id),
+                meal_plan        TEXT,
+                baseline_source  TEXT NOT NULL DEFAULT 'code',
+                car_facts        TEXT,
+                CHECK(
+                    (product_type = 'hotel' AND car_facts IS NULL)
+                    OR (product_type = 'car' AND car_facts IS NOT NULL AND json_valid(car_facts))
+                ),
+                UNIQUE(user_id, confirmation_id)
+            )
+            """
+        )
+        copied = (
+            f"{_BOOKINGS_COLUMNS}, user_id, meal_plan, baseline_source"
+        )
+        conn.execute(f"INSERT INTO bookings_v27 ({copied}) SELECT {copied} FROM bookings")
+        conn.execute("DROP TABLE bookings")
+        conn.execute("ALTER TABLE bookings_v27 RENAME TO bookings")
+        conn.execute("CREATE INDEX idx_bookings_user ON bookings(user_id)")
+    violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+    if violations:
+        raise sqlite3.IntegrityError(f"Foreign key violations after bookings rebuild: {violations}")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys=ON")
+
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(account_reservations)")}
+    for name, declaration in (
+        ("product_type", "TEXT NOT NULL DEFAULT 'hotel' CHECK(product_type IN ('hotel', 'car'))"),
+        ("car_facts", "TEXT"),
+    ):
+        if columns and name not in columns:
+            try:
+                conn.execute(f"ALTER TABLE account_reservations ADD COLUMN {name} {declaration}")
+            except sqlite3.OperationalError as error:
+                if "duplicate column name" not in str(error):
+                    raise
+
+
 # v2 -> v3: savings_opportunities is purely additive (CREATE IF NOT EXISTS covers it).
 # v3 -> v4: rebook_sessions + rebook_events, also purely additive.
 # v5 -> v6: check_traces, also purely additive.
@@ -756,6 +825,7 @@ def _migrate_v26(conn: sqlite3.Connection) -> None:
 # v23 -> v24: drop the Claude spend/qualification ledgers and clear personal Anthropic keys.
 # v24 -> v25: silent desktop price trial readings (intent 041), dropped again in v26.
 # v25 -> v26: drop the retired desktop price trial's readings.
+# v26 -> v27: car rentals: bookings.product_type admits 'car' + car_facts (intent 044).
 _MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     2: _migrate_v2,
     5: _migrate_v5,
@@ -773,6 +843,7 @@ _MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     23: _migrate_v23,
     24: _migrate_v24,
     26: _migrate_v26,
+    27: _migrate_v27,
 }
 
 
@@ -919,6 +990,7 @@ class SqliteBookingRepository:
             occupancy=occupancy,
             meal_plan=MealPlan.parse(row["meal_plan"]),
             baseline_source=row["baseline_source"],
+            car_facts=CarFacts.from_json(row["car_facts"]) if row["car_facts"] else None,
         )
 
 
@@ -1342,8 +1414,8 @@ class SqliteAccountReservationRepository:
             # the existing agentic conflict checks below still protect every established fact.
             existing = conn.execute(
                 "SELECT * FROM account_reservations "
-                "WHERE user_id = ? AND confirmation_id = ?",
-                (user_id, observation.confirmation_id),
+                "WHERE user_id = ? AND confirmation_id = ? AND product_type = ?",
+                (user_id, observation.confirmation_id, observation.product_type.value),
             ).fetchone()
         if existing is not None and observation.extraction_method == "agentic_inventory":
             conflicts = self._agentic_observation_conflicts(
@@ -1411,11 +1483,12 @@ class SqliteAccountReservationRepository:
                     room_type, baseline_amount, baseline_currency, refundable,
                     refund_note, refund_deadline, occ_adults, occ_children, occ_rooms,
                     remote_lifecycle, eligibility_status, eligibility_reasons,
+                    product_type, car_facts,
                     snapshot_revision, first_observed_at, last_observed_at,
                     last_sync_run_id, monitoring_booking_id, meal_plan, meal_plan_text,
                     booked_total_source
                 ) VALUES (
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
                     ?, ?, ?, ?, ?, ?, ?
                 )
                 """,
@@ -1455,6 +1528,8 @@ class SqliteAccountReservationRepository:
                 "remote_lifecycle",
                 "eligibility_status",
                 "eligibility_reasons",
+                "product_type",
+                "car_facts",
             )
         )
         changed = current != values or (
@@ -1469,7 +1544,7 @@ class SqliteAccountReservationRepository:
                 refund_note = ?, refund_deadline = ?,
                 occ_adults = ?, occ_children = ?, occ_rooms = ?,
                 remote_lifecycle = ?, eligibility_status = ?,
-                eligibility_reasons = ?,
+                eligibility_reasons = ?, product_type = ?, car_facts = ?,
                 snapshot_revision = snapshot_revision + ?,
                 last_observed_at = ?, last_sync_run_id = ?,
                 monitoring_booking_id = ?, meal_plan = ?, meal_plan_text = ?,
@@ -1561,7 +1636,11 @@ class SqliteAccountReservationRepository:
             stored = existing[column]
             return observed is not None and stored is not None and str(observed) != str(stored)
 
-        conflicts: list[str] = []
+        # A car and a hotel are never the same reservation (ADR-068); a car's property_ref is its
+        # reservation URL, so the equality rules below already treat it as an exact identity.
+        conflicts: list[str] = (
+            ["product_type"] if existing["product_type"] != observation.product_type.value else []
+        )
         checks: tuple[tuple[str, object | None], ...] = (
             ("confirmation_id", observation.confirmation_id),
         )
@@ -1686,6 +1765,9 @@ class SqliteAccountReservationRepository:
             and existing["occ_rooms"] is not None
             else None
         )
+        stored_car_facts = (
+            CarFacts.from_json(existing["car_facts"]) if existing["car_facts"] else None
+        )
         stored_lifecycle = ReservationLifecycle(existing["remote_lifecycle"])
         stored_source = str(existing["booked_total_source"]) if stored_total else "code"
         lifecycle = (
@@ -1751,6 +1833,7 @@ class SqliteAccountReservationRepository:
                     None if stay_changed else stored_deadline
                 ),
                 occupancy=observation.occupancy or (None if dates_changed else stored_occupancy),
+                car_facts=observation.car_facts or (None if stay_changed else stored_car_facts),
             )
         # A reservation that was monitored had every fact, so a missing one was cleared by a change
         # and is held; provider output cannot release that hold. Others may fill first-time gaps.
@@ -1812,6 +1895,7 @@ class SqliteAccountReservationRepository:
                 else fill.refund_deadline
             ),
             occupancy=stored_occupancy or fill.occupancy,
+            car_facts=observation.car_facts or stored_car_facts,
         )
 
     @staticmethod
@@ -1902,6 +1986,8 @@ class SqliteAccountReservationRepository:
             observation.lifecycle.value,
             decision.status.value,
             json.dumps([reason.value for reason in decision.reasons]),
+            observation.product_type.value,
+            observation.car_facts.to_json() if observation.car_facts else None,
         )
 
     def _upsert_projection(
@@ -1921,7 +2007,10 @@ class SqliteAccountReservationRepository:
         assert observation.room_type is not None
         assert observation.booked_total is not None
         assert observation.refundable is True
-        assert observation.occupancy is not None
+        is_car = observation.product_type is ProductType.CAR
+        assert is_car or observation.occupancy is not None
+        assert not is_car or observation.car_facts is not None
+        occupancy = observation.occupancy
         booking_id = existing_booking_id or str(uuid.uuid4())
         values = (
             observation.confirmation_id,
@@ -1934,14 +2023,16 @@ class SqliteAccountReservationRepository:
             observation.booked_total.currency,
             observation.refund_note,
             (observation.refund_deadline.isoformat() if observation.refund_deadline else None),
-            observation.occupancy.adults,
-            observation.occupancy.children,
-            observation.occupancy.rooms,
+            occupancy.adults if occupancy else None,
+            occupancy.children if occupancy else None,
+            occupancy.rooms if occupancy else None,
+            observation.car_facts.to_json() if observation.car_facts else None,
         )
         existing = conn.execute(
             "SELECT confirmation_id, property_name, property_ref, check_in, check_out, "
             "room_type, baseline_amount, baseline_currency, refund_note, refund_deadline, "
-            "occ_adults, occ_children, occ_rooms, status FROM bookings WHERE booking_id = ?",
+            "occ_adults, occ_children, occ_rooms, car_facts, status "
+            "FROM bookings WHERE booking_id = ?",
             (booking_id,),
         ).fetchone()
         if existing is None:
@@ -1952,16 +2043,23 @@ class SqliteAccountReservationRepository:
                     property_name, property_ref, check_in, check_out, room_type,
                     baseline_amount, baseline_currency, refundable, refund_note,
                     refund_deadline, registered_at, status,
-                    occ_adults, occ_children, occ_rooms, user_id
+                    occ_adults, occ_children, occ_rooms, car_facts, user_id
                 ) VALUES (
-                    ?, 'booking_com', 'hotel', ?, ?, ?, ?, ?, ?, ?, ?, 1,
-                    ?, ?, ?, 'active', ?, ?, ?, ?
+                    ?, 'booking_com', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
+                    ?, ?, ?, 'active', ?, ?, ?, ?, ?
                 )
                 """,
-                (booking_id, *values[:10], observed_at.isoformat(), *values[10:], user_id),
+                (
+                    booking_id,
+                    observation.product_type.value,
+                    *values[:10],
+                    observed_at.isoformat(),
+                    *values[10:],
+                    user_id,
+                ),
             )
             return booking_id
-        changed = tuple(existing[:13]) != values or existing["status"] != "active"
+        changed = tuple(existing[:14]) != values or existing["status"] != "active"
         conn.execute(
             """
             UPDATE bookings SET
@@ -1969,7 +2067,8 @@ class SqliteAccountReservationRepository:
                 check_in = ?, check_out = ?, room_type = ?,
                 baseline_amount = ?, baseline_currency = ?, refundable = 1,
                 refund_note = ?, refund_deadline = ?,
-                occ_adults = ?, occ_children = ?, occ_rooms = ?, status = 'active'
+                occ_adults = ?, occ_children = ?, occ_rooms = ?, car_facts = ?,
+                status = 'active'
             WHERE booking_id = ? AND user_id = ?
             """,
             (*values, booking_id, user_id),
@@ -2058,6 +2157,8 @@ class SqliteAccountReservationRepository:
             meal_plan=MealPlan.parse(row["meal_plan"]),
             meal_plan_text=row["meal_plan_text"],
             booked_total_source=row["booked_total_source"],
+            product_type=ProductType(row["product_type"]),
+            car_facts=CarFacts.from_json(row["car_facts"]) if row["car_facts"] else None,
         )
         reasons = tuple(
             EligibilityReason(value) for value in json.loads(row["eligibility_reasons"])

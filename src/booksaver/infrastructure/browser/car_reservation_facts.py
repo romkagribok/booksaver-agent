@@ -1,0 +1,193 @@
+"""Code-owned car-rental facts from the trip page's Apollo cache and the reservation page.
+
+No model reads these pages (ADR-068): every fact below comes from structured JSON or a fixed
+label, and an unrecognised page yields no car facts rather than a guess.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+from urllib.parse import urlsplit
+
+from ...domain.car_rental import CarDepot, CarFacts
+
+# Reads CarReservation nodes, refs resolved, from the trip page's Apollo stores.
+APOLLO_CARS_JS = r"""(() => {
+ const out = [];
+ for (const s of document.querySelectorAll('script[data-capla-store-data="apollo"]')) {
+  let data; try { data = JSON.parse(s.textContent); } catch (e) { continue; }
+  const stores = [data, ...Object.values(data || {}).filter(v => v && typeof v === 'object')];
+  for (const store of stores) {
+   const deref = (node, depth) => {
+    if (depth > 6 || node === null || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.slice(0, 20).map(v => deref(v, depth + 1));
+    const keys = Object.keys(node);
+    if (keys.length === 1 && keys[0] === '__ref' && store[node.__ref])
+     return deref(store[node.__ref], depth + 1);
+    const copy = {}; for (const k of keys) copy[k] = deref(node[k], depth + 1); return copy;
+   };
+   for (const key of Object.keys(store)) {
+    const node = store[key];
+    if (node && typeof node === 'object' && node.__typename === 'CarReservation')
+     out.push(deref(node, 0));
+   }
+  }
+ }
+ return JSON.stringify(out.slice(0, 25));
+})()"""
+
+_BOOKING_URL = re.compile(r"/my-booking/([0-9]{4,24})")
+_DEADLINE = re.compile(
+    r"(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, ([A-Z][a-z]+ [0-9]{1,2}, [0-9]{4}) · "
+    r"[0-9]{1,2}:[0-9]{2} [AP]M"
+)
+
+
+def car_booking_id(url: str) -> str | None:
+    match = _BOOKING_URL.fullmatch(urlsplit(url).path)
+    return match[1] if match else None
+
+
+def apollo_cars_by_id(nodes: object) -> dict[str, dict[str, Any]]:
+    """Index CarReservation nodes by the id in their ``bookingUrl``."""
+    if not isinstance(nodes, list):
+        return {}
+    indexed: dict[str, dict[str, Any]] = {}
+    for node in nodes:
+        if not isinstance(node, dict) or not isinstance(node.get("bookingUrl"), str):
+            continue
+        booking_id = car_booking_id(node["bookingUrl"])
+        if booking_id is not None:
+            indexed[booking_id] = node
+    return indexed
+
+
+def _lines(text: str) -> list[str]:
+    return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+
+
+def _after(lines: list[str], label: str) -> str | None:
+    if lines.count(label) != 1 or lines.index(label) + 1 >= len(lines):
+        return None
+    return lines[lines.index(label) + 1]
+
+
+def _depot(location: object, name: str | None, desk: str = "") -> CarDepot | None:
+    if not isinstance(location, dict) or not name:
+        return None
+    try:
+        return CarDepot(name=name, city=str(location.get("city") or ""), desk=desk,
+                        latitude=location.get("latitude"),  # type: ignore[arg-type]
+                        longitude=location.get("longitude"))  # type: ignore[arg-type]
+    except ValueError:
+        return None
+
+
+def _inclusions(lines: list[str]) -> tuple[str, ...]:
+    found: list[str] = []
+    for line in lines:
+        if line.startswith("Price includes "):
+            found += [part.strip() for part in
+                      re.split(r",| and ", line.removeprefix("Price includes ")) if part.strip()]
+    return tuple(found)
+
+
+def parse_car_reservation(
+    text: str, apollo: dict[str, Any], *, url: str, observed_at: datetime,
+) -> dict[str, str] | None:
+    """Return a payload for one confirmed car reservation page, or None when unrecognised.
+
+    Facts that cannot be read leave ``car_facts`` unknown, so the rental is stored ineligible.
+    """
+    booking_id = car_booking_id(url)
+    lines = _lines(text)
+    if (booking_id is None or lines.count("Your car rental booking") != 1
+            or "Confirmed" not in lines):
+        return None
+    number = _after(lines, "Booking number")
+    if number is None or not re.fullmatch(r"[0-9]{6,20}", number):
+        return None
+    raw_price, raw_product = apollo.get("price"), apollo.get("product")
+    price: dict[str, Any] = raw_price if isinstance(raw_price, dict) else {}
+    product: dict[str, Any] = raw_product if isinstance(raw_product, dict) else {}
+    payload = {
+        "remote_id": number, "confirmation_id": number, "identity_evidence": "complete",
+        "completeness": "incomplete", "scope": "unknown", "lifecycle": "unknown",
+        "product_type": "car", "car_facts": "unknown",
+        "property_name": str(product.get("supplier") or "unknown"),
+        "property_reference": f"https://cars.booking.com/my-booking/{booking_id}",
+        "room_type": str(product.get("carClass") or "unknown"),
+    }
+    try:
+        amount = Decimal(str(price.get("amount")))
+        currency = str(price.get("currency") or "")
+        if amount > 0 and re.fullmatch(r"[A-Z]{3}", currency):
+            payload.update(
+                {"booked_total": str(amount), "currency": currency, "all_in": "explicit"})
+    except InvalidOperation:
+        pass
+    deadline_line = _after(lines, "Full refund if you cancel before:")
+    deadline = _DEADLINE.fullmatch(deadline_line or "")
+    if deadline is not None:
+        payload.update({
+            "refundability": "explicit_refundable",
+            "refundability_text": f"Full refund if you cancel before: {deadline_line}",
+            "refund_deadline": datetime.strptime(deadline[1], "%B %d, %Y").date().isoformat(),
+        })
+    try:
+        pick_up_at = datetime.fromisoformat(str(apollo.get("startDateTime")))
+        drop_off_at = datetime.fromisoformat(str(apollo.get("endDateTime")))
+    except ValueError:
+        return payload
+    if pick_up_at.tzinfo is None or drop_off_at <= pick_up_at:
+        return payload
+    lifecycle = ("completed" if drop_off_at <= observed_at
+                 else "current" if pick_up_at <= observed_at else "upcoming")
+    payload.update(
+        {"lifecycle": lifecycle, "scope": "past" if lifecycle == "completed" else "upcoming"})
+    # shortcut: a same-day rental keeps unknown dates (not monitored); upgrade if users need it.
+    if pick_up_at.date() < drop_off_at.date():
+        payload.update({
+            "check_in": pick_up_at.date().isoformat(), "check_out": drop_off_at.date().isoformat(),
+        })
+    supplier = next((line.removeprefix("Supplied by ") for line in lines
+                     if line.startswith("Supplied by ")), None)
+    label = "Pick-up and drop-off"
+    sections = lines[lines.index(label):] if label in lines else []
+    pick_name = sections[2] if len(sections) > 2 else None
+    drop_index = next(
+        (i for i, line in enumerate(sections) if line == "View pick-up instructions"), None)
+    drop_name = None
+    if drop_index is not None:
+        rest = [line for line in sections[drop_index + 1:]
+                if not re.fullmatch(r"[0-9]+ days?", line)]
+        drop_name = rest[1] if len(rest) > 1 else None
+    head = lines[:lines.index(label)] if sections else lines
+    desk = ""
+    if pick_name in head:
+        position = head.index(pick_name) + 1
+        following = head[position] if position < len(head) else ""
+        if not following.startswith(("Price includes ", "Supplied by ")):
+            desk = following
+    transmission = next(
+        (line.casefold() for line in head if line in {"Automatic", "Manual"}), None)
+    payment = {"Pay now": "pay_now", "Pay at pick-up": "pay_at_pickup"}.get(
+        _after(lines, "Car price breakdown") or "")
+    pick_up = _depot(apollo.get("pickUpLocation"), pick_name, desk)
+    drop_off = _depot(apollo.get("dropOffLocation"), drop_name)
+    if (supplier is None or supplier.casefold() != payload["property_name"].casefold()
+            or pick_up is None or drop_off is None or transmission is None or payment is None):
+        return payload
+    try:
+        facts = CarFacts(
+            pick_up=pick_up, drop_off=drop_off, pick_up_at=pick_up_at, drop_off_at=drop_off_at,
+            supplier=supplier, car_class=payload["room_type"], model=str(product.get("name") or ""),
+            transmission=transmission, payment=payment, inclusions=_inclusions(head),
+        )
+    except ValueError:
+        return payload
+    payload["car_facts"] = facts.to_json()
+    return payload

@@ -23,8 +23,9 @@ from .browser_executor import (
     RefundabilityEvidence,
     SessionLeaseReference,
 )
+from .car_rental import CarFacts
 from .meal_plan import MAX_MEAL_PLAN_TEXT, MealPlan
-from .value_objects import Money, Occupancy
+from .value_objects import Money, Occupancy, ProductType
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 MAX_INVENTORY_ACTIONS = 40
@@ -265,8 +266,13 @@ class ObservedReservation:
     # Set only by the grouped reader, whose stay, room, occupancy and refund facts are parsed by
     # code. Provider-submitted facts never set it, so they cannot change saved facts.
     stay_facts_verified: bool = field(default=False, repr=False)
+    product_type: ProductType = ProductType.HOTEL
+    # Car-only facts parsed by the grouped reader (ADR-068); never set from provider output.
+    car_facts: CarFacts | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
+        if self.car_facts is not None and self.product_type is not ProductType.CAR:
+            raise ValueError("only car reservations carry car facts")
         object.__setattr__(
             self,
             "remote_id",

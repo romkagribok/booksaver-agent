@@ -32,6 +32,7 @@ from booksaver.domain.browser_executor import (
     ObservationSource,
     RedactedProvenance,
 )
+from booksaver.domain.car_rental import CarFacts
 from booksaver.domain.inventory_executor import (
     ActiveInventoryCoverage,
     ActiveInventoryRootExhaustion,
@@ -46,6 +47,7 @@ from booksaver.domain.inventory_executor import (
 )
 from booksaver.domain.meal_plan import MealPlan
 from booksaver.domain.mobile_web import MobileWebSettings
+from booksaver.domain.value_objects import ProductType
 from booksaver.infrastructure.browser.browser_use_normalization import (
     normalize_provider_scalar,
     normalize_provider_tri_state,
@@ -849,6 +851,30 @@ def _inventory_submission_observation(
     return observation
 
 
+def _with_car_facts(
+    reservations: tuple[ObservedReservation, ...],
+    parsed: Sequence[Mapping[str, str]],
+) -> tuple[ObservedReservation, ...]:
+    """Mark grouped-reader car pages as cars and attach their code-parsed facts (ADR-068).
+
+    The provider payload models never carry these fields, so the grouped reader is their only
+    source. Unreadable car facts leave ``car_facts`` None and the rental ineligible.
+    """
+    cars = {raw.get("remote_id", ""): raw.get("car_facts", "unknown")
+            for raw in parsed if raw.get("product_type") == "car"}
+    attached: list[ObservedReservation] = []
+    for item in reservations:
+        if item.remote_id not in cars:
+            attached.append(item)
+            continue
+        raw_facts = cars[item.remote_id]
+        attached.append(replace(
+            item, product_type=ProductType.CAR,
+            car_facts=CarFacts.from_json(raw_facts) if raw_facts != "unknown" else None,
+        ))
+    return tuple(attached)
+
+
 def _with_parsed_meal_plans(
     reservations: tuple[ObservedReservation, ...],
     parsed: Sequence[Mapping[str, str]],
@@ -1258,6 +1284,7 @@ class LocalBrowserUseInventoryRuntime:
                 for item in reservations
             )
             reservations = _with_parsed_meal_plans(reservations, result.reservations)
+            reservations = _with_car_facts(reservations, result.reservations)
         except (TypeError, ValueError):
             return BrowserUseRuntimeResult(InventoryExecutionStatus.VALIDATION_FAILURE)
         # Export only the verified bytes retained before the desktop preference switch.

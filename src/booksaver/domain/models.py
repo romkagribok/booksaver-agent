@@ -7,6 +7,7 @@ from enum import Enum
 
 from .agent import AgentSettings
 from .browser_executor import AgenticBrowserSettings
+from .car_rental import CarFacts
 from .meal_plan import MealPlan
 from .mobile_web import MobileWebSettings
 from .price_comparison import JevComparisonSettings
@@ -55,6 +56,8 @@ class Booking:
     meal_plan: MealPlan = MealPlan.UNKNOWN
     # "jev" when the baseline total was read by Jev rather than by code (ADR-060).
     baseline_source: str = "code"
+    # Car-only facts (ADR-068); None for hotels.
+    car_facts: CarFacts | None = None
 
     @classmethod
     def create(

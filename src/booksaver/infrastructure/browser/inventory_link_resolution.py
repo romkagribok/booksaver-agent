@@ -125,7 +125,10 @@ async def resolve_rendered_inventory_link(
     """Resolve one fresh real anchor; callers must recheck invariants before replay."""
     if inventory_page_kind(source_url) not in {"root", "trip"}:
         return None
-    if inventory_page_kind(observed_target_url) not in {"trip", "reservation_detail"}:
+    target_kind = inventory_page_kind(observed_target_url)
+    if target_kind not in {"trip", "reservation_detail", "car_detail"}:
+        return None
+    if target_kind == "car_detail" and inventory_page_kind(source_url) != "trip":
         return None
     return await _resolve_rendered_link(
         browser_session,
@@ -254,7 +257,7 @@ async def _resolve_rendered_link(
                     _same_confirmation_desktop_view(source_url, href)
                     if confirmation_view
                     else (
-                        inventory_page_kind(href) in {"trip", "reservation_detail"}
+                        inventory_page_kind(href) in {"trip", "reservation_detail", "car_detail"}
                         and urlsplit(href).path == target_path
                         and InventoryTraversal._key(href) == target_key
                     )

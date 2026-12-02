@@ -59,10 +59,10 @@ def test_v13_to_v18_is_additive_and_preserves_existing_data(tmp_path: Path) -> N
             ).fetchall()
         }
 
-    assert versions[-13:] == [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+    assert versions[-14:] == [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
     assert owner[0] == 111
     assert invite[0] == "preserve-me"
-    assert SCHEMA_VERSION == 26
+    assert SCHEMA_VERSION == 27
     assert {"dom_drift_incidents", "dom_drift_alerts", "dom_drift_diagnostics"} <= tables
     assert not {t for t in tables if t.startswith("llm_")}
 
@@ -113,7 +113,7 @@ def test_v23_to_v24_drops_claude_ledgers_and_clears_keys(tmp_path: Path) -> None
         assert not {name for name in tables if "llm_" in name}
         assert [tuple(row) for row in keys] == [(None,)]
         assert invite[0] == "preserve-me"
-        assert version[0] == SCHEMA_VERSION == 26
+        assert version[0] == SCHEMA_VERSION == 27
 
 
 def test_v25_to_v26_drops_the_desktop_trial_readings(tmp_path: Path) -> None:
@@ -153,4 +153,4 @@ def test_v25_to_v26_drops_the_desktop_trial_readings(tmp_path: Path) -> None:
 
         assert not {name for name in names if "desktop_trial" in name}
         assert invite[0] == "preserve-me"
-        assert version[0] == SCHEMA_VERSION == 26
+        assert version[0] == SCHEMA_VERSION == 27

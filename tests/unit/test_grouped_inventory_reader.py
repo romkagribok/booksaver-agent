@@ -9,6 +9,7 @@ import pytest
 
 import booksaver.infrastructure.browser.grouped_inventory_reader as reader
 from booksaver.infrastructure.browser.inventory_link_resolution import ResolvedInventoryLink
+from tests.unit.car_fixtures import CAR_APOLLO, CAR_TEXT
 
 ROOT = "https://secure.booking.com/mytrips.html"
 TRIPS = [ROOT + "?trip_id=" + str(i) for i in range(2)]
@@ -24,6 +25,7 @@ class Browser:
         self.url = ROOT
         self.history = []
         self.actions = 0
+        self.apollo = {}
         self.pages = {ROOT: snapshot(ROOT, [(x, "Trip") for x in TRIPS])}
         for i, trip in enumerate(TRIPS):
             self.pages[trip] = snapshot(
@@ -75,7 +77,11 @@ def harness(monkeypatch, browser, *, check=no_wait):
             return None
         return ResolvedInventoryLink(source_url, observed_target_url, "target", ())
 
+    async def apollo(session):
+        return session.apollo
+
     monkeypatch.setattr(reader, "read_inventory_snapshot", read)
+    monkeypatch.setattr(reader, "read_apollo_cars", apollo)
     monkeypatch.setattr(reader, "resolve_rendered_inventory_link", resolve)
     monkeypatch.setattr(reader, "resolve_rendered_confirmation_view", resolve)
     monkeypatch.setattr(reader.asyncio, "sleep", no_wait)
@@ -442,7 +448,12 @@ def test_status_card_count_is_unique_and_not_hidden_by_longer_manage_alias():
     assert reader.GroupedInventoryReader.reservation_targets(page, 1) == cards
 
 
-def test_confirmed_car_booking_route_accounts_for_trip_without_navigation(monkeypatch):
+def add_car_page(browser, url):
+    browser.pages[url] = snapshot(url, text=CAR_TEXT)
+    browser.apollo = {"123456789": dict(CAR_APOLLO, bookingUrl=url)}
+
+
+def test_confirmed_car_card_is_opened_and_read_as_a_car(monkeypatch):
     browser = Browser()
     root = browser.pages[ROOT]
     browser.pages[ROOT] = replace(root, links=(
@@ -455,6 +466,7 @@ def test_confirmed_car_booking_route_accounts_for_trip_without_navigation(monkey
     )
     # Repeated rendered links do not inflate the distinct non-hotel count.
     browser.pages[TRIPS[0]] = replace(group, links=group.links + (car, car))
+    add_car_page(browser, car.url)
     worker, result = harness(monkeypatch, browser)
     destinations = []
     original = browser.navigate
@@ -465,11 +477,13 @@ def test_confirmed_car_booking_route_accounts_for_trip_without_navigation(monkey
 
     worker.navigate = navigate
     assert asyncio.run(worker.run())
-    assert len(result.reservations) == result.details_observed == 6
-    assert result.nonhotel_skipped == 1
+    assert len(result.reservations) == result.details_observed == 7
+    assert result.nonhotel_skipped == 0
     assert result.unresolved == 0
-    assert browser.actions == 22
-    assert all("cars.booking.com" not in url for url in destinations)
+    assert browser.actions == 24
+    assert [url for url in destinations if "cars.booking.com" in url] == [car.url]
+    cars = [raw for raw in result.reservations if raw.get("product_type") == "car"]
+    assert len(cars) == 1 and cars[0]["car_facts"] != "unknown"
     assert reader.GroupedInventoryReader.targets(browser.pages[TRIPS[0]], "reservation_detail") == (
         list(group.links)
     )
@@ -631,17 +645,55 @@ def test_car_only_group_requires_exact_explicit_count_to_avoid_unresolved_empty_
     browser.pages[ROOT] = replace(browser.pages[ROOT], links=(
         reader.RenderedLink(TRIPS[0], "Trip", booking_count=expected),
     ))
-    browser.pages[TRIPS[0]] = snapshot(TRIPS[0], [
-        ("https://cars.booking.com/my-booking/123456789?preflang=en", "Confirmed"),
-    ])
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en"
+    browser.pages[TRIPS[0]] = snapshot(TRIPS[0], [(car, "Confirmed")])
+    add_car_page(browser, car)
     worker, result = harness(monkeypatch, browser)
     assert asyncio.run(worker.run())
     assert result.root_detail_count == 0
     assert result.verified_trip_counts == verified
-    assert result.nonhotel_skipped == 1
+    assert result.nonhotel_skipped == 0
     assert result.unresolved == unresolved
-    assert result.reservations == []
+    assert [raw["product_type"] for raw in result.reservations] == ["car"]
+    assert browser.actions == 4
+
+
+def test_car_card_without_trip_page_facts_is_unresolved_and_not_opened(monkeypatch):
+    browser = Browser()
+    browser.pages[ROOT] = replace(browser.pages[ROOT], links=(
+        reader.RenderedLink(TRIPS[0], "Trip", booking_count=1),
+    ))
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en"
+    browser.pages[TRIPS[0]] = snapshot(TRIPS[0], [(car, "Confirmed")])
+    worker, result = harness(monkeypatch, browser)
+    assert asyncio.run(worker.run())
+    assert result.unresolved >= 1 and result.reservations == []
+    assert not result.active_coverage_complete
     assert browser.actions == 2
+
+
+def test_cancelled_car_card_is_neither_opened_nor_counted(monkeypatch):
+    browser = Browser()
+    browser.pages[ROOT] = replace(browser.pages[ROOT], links=(
+        reader.RenderedLink(TRIPS[0], "Trip", booking_count=3),
+    ))
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en"
+    group = browser.pages[TRIPS[0]]
+    browser.pages[TRIPS[0]] = replace(
+        group, links=group.links + (reader.RenderedLink(car, "Cancelled"),))
+    add_car_page(browser, car)
+    worker, result = harness(monkeypatch, browser)
+    destinations = []
+    original = browser.navigate
+
+    async def navigate(link):
+        destinations.append(link.target_url)
+        await original(link)
+
+    worker.navigate = navigate
+    assert asyncio.run(worker.run())
+    assert car not in destinations
+    assert all(raw.get("product_type") != "car" for raw in result.reservations)
 
 
 @pytest.mark.parametrize("active", ["Confirmed", "Upcoming", "In progress"])
@@ -1060,10 +1112,12 @@ def test_cards_beyond_the_classification_limit_block_count_proof_and_are_opened(
 
 def test_a_single_line_car_booking_link_is_still_classified(monkeypatch):
     car = "https://cars.booking.com/my-booking/123456789?preflang=en"
-    worker, result = harness(monkeypatch, _one_trip([(DETAILS[0], "Hotel A\nConfirmed"),
-                                                     (car, "Confirmed")], 2))
+    browser = _one_trip([(DETAILS[0], "Hotel A\nConfirmed"), (car, "Confirmed")], 2)
+    add_car_page(browser, car)
+    worker, result = harness(monkeypatch, browser)
     worker.classify, seen = _jev({"Hotel": "stay_active", "Confirmed": "other_active"})
     asyncio.run(worker.run())
     assert seen == [[["Hotel A", "Confirmed"], ["Confirmed"]]]
-    assert (result.verified_trip_counts, result.nonhotel_skipped, result.unresolved) == (1, 1, 0)
+    assert (result.verified_trip_counts, result.nonhotel_skipped, result.unresolved) == (1, 0, 0)
+    assert [raw.get("product_type") for raw in result.reservations].count("car") == 1
 

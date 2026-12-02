@@ -639,3 +639,20 @@ Use this to find relevant prior decisions when working on related features.
 - **Path**: `bolts/110-jev-classifies-trip-cards/adr-066-jev-classifies-trip-cards.md`
 - **Summary**: Jev classifies each trip card (stay active/completed/cancelled, other booking, not a booking; asked twice, 0.8); the count check, cards to open and skips use the classes; unclassified cards are opened; code words only when TypeSafe is unavailable.
 - **Read when**: Changing how trip cards are classified, counted, skipped or opened during discovery.
+
+### ADR-068: A car rental is a booking; its own facts sit in one checked JSON column
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 122-car-reservation-sync (car-reservation-sync)
+- **Path**: `bolts/122-car-reservation-sync/adr-068-car-rentals-are-bookings.md`
+- **Summary**: `bookings.product_type` allows `car`; generic columns carry supplier, reservation URL, local dates, class, total and refund deadline; depots, times, model, transmission, inclusions and payment timing are `car_facts` JSON (valid for cars, NULL for hotels). Code reads car pages from Apollo and fixed labels; no Jev. Car pages are the `car_detail` inventory kind.
+- **Read when**: Adding or reading car rentals, changing the bookings schema, or adding another product type.
+
+### ADR-069: The browser never replays the login's AWS WAF token; no CAPTCHA is ever solved
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 122-car-reservation-sync (car-reservation-sync)
+- **Path**: `bolts/122-car-reservation-sync/adr-069-no-replayed-waf-token.md`
+- **Summary**: Session bootstrap drops `aws-waf-token*` cookies so Booking's silent challenge issues a fresh token to the headless browser; CAPTCHA pages end the run, CAPTCHA hosts stay blocked; the WAF SDK host is allowed only if staging proves it necessary.
+- **Read when**: Changing session cookie restoration, the network guard's AWS WAF hosts, or handling bot walls.
+

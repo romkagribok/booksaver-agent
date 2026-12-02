@@ -1236,3 +1236,53 @@ def test_savings_name_the_hotel_and_stay_without_ids(tmp_path: Path) -> None:
     assert "You paid 400.00 EUR; found 377.52 EUR" in text
     assert "Save 22.48 EUR (5.62%) · found 1 Mar, 19:02 UTC" in text
     assert "9aa082ff" not in text
+
+
+def test_bookings_shows_a_car_rental_in_car_words(tmp_path: Path) -> None:
+    from booksaver.domain.account_sync import (
+        AccountReservation,
+        EligibilityDecision,
+        EligibilityReason,
+        EligibilityStatus,
+    )
+    from tests.unit.test_car_reservation_facts import car_observation
+
+    db_path = tmp_path / "booksaver.db"
+    _register_caller(db_path, telegram_id=1)
+    now = datetime.now(UTC)
+
+    def row(observation, eligibility):
+        return AccountReservation(
+            account_reservation_id="car-1", user_id=1, remote_key_hash="h",
+            observation=observation, eligibility=eligibility, monitoring_booking_id=None,
+            first_observed_at=now, last_observed_at=now, snapshot_revision=1,
+            last_sync_run_id="run",
+        )
+
+    eligible = row(car_observation(), EligibilityDecision(EligibilityStatus.ELIGIBLE, ()))
+    unread = row(car_observation(car_facts=None, confirmation_id="999"), EligibilityDecision(
+        EligibilityStatus.INELIGIBLE, (EligibilityReason.MISSING_CAR_FACTS,)))
+    router = CommandRouter()
+    sent: list[str] = []
+
+    class Coordinator:
+        def request_inventory(self, _user_id, callback):
+            callback(InventoryCompletion(SynchronizationReport(
+                run_id="run", completeness=InventoryCompleteness.COMPLETE,
+                discovered=2, eligible=1, ineligible=1,
+            ), (eligible, unread)))
+            return ImmediateAdmission.ACCEPTED
+
+    register_readonly_commands(
+        router, lambda _chat_id, text: sent.append(text), db_path, Scheduler(),
+        check_coordinator=Coordinator(),  # type: ignore[arg-type]
+    )
+    router.dispatch(_cmd("/bookings"))
+    text = "\n".join(sent)
+    car = next(entry for entry in text.split("\n\n") if "Confirmation: 1234567890" in entry)
+    assert car.startswith("Budget · Premium (Alfa Romeo Stelvio or similar)")
+    assert "Pick-up 27 Jan 2027, 22:00 · Test Airport (On Airport - Desk in Terminal)" in car
+    assert "Drop-off 1 Feb 2027, 18:30 · Test Airport" in car
+    assert "281.95 EUR" in car and "Free cancellation until 25 Jan 2027" in car
+    assert "Meals" not in car and "room" not in car.casefold()
+    assert "Can't check prices: car rental details unavailable" in text

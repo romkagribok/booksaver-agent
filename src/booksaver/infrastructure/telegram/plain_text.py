@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
+from booksaver.domain.car_rental import CarDepot, CarFacts
 from booksaver.domain.check_result import FailureCode, FailureReason
 from booksaver.domain.mobile_web import GeniusEvidence, PriceSourceProvenance
 from booksaver.domain.value_objects import Money
@@ -39,6 +40,20 @@ def stay(check_in: date, check_out: date) -> str:
     if check_in.month != check_out.month:
         return f"{check_in.day} {check_in:%b} – {day(check_out)}"
     return f"{check_in.day} – {day(check_out)}"
+
+
+def car_rental(facts: CarFacts) -> list[str]:
+    """Pick-up and drop-off lines in the rental's local time, e.g. "Pick-up 27 Jan 2027, 22:00"."""
+
+    def place(depot: CarDepot) -> str:
+        return f"{depot.name} ({depot.desk})" if depot.desk else depot.name
+
+    return [
+        f"Pick-up {day(facts.pick_up_at.date())}, {facts.pick_up_at:%H:%M} · "
+        f"{place(facts.pick_up)}",
+        f"Drop-off {day(facts.drop_off_at.date())}, {facts.drop_off_at:%H:%M} · "
+        f"{place(facts.drop_off)}",
+    ]
 
 
 def moment(value: datetime) -> str:

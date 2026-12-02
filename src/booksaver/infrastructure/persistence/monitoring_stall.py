@@ -44,6 +44,7 @@ class SqliteMonitoringStallRepository:
                        AND (h.outcome = ? OR h.failure_code = ?)) AS last_conclusive
             FROM account_reservations r
             WHERE r.user_id = ? AND r.remote_lifecycle = 'upcoming' AND r.check_out > ?
+              AND r.product_type = 'hotel'
             """,
             (
                 CheckOutcome.SUCCESS.value,
