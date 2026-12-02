@@ -2,11 +2,11 @@
 id: 002-jev-picks-code-proves-deal
 unit: 002-car-price-check
 intent: 044-car-rental-checks
-status: draft
+status: complete
 priority: must
 created: "2026-12-02T02:47:58Z"
 assigned_bolt: 123-car-price-check
-implemented: false
+implemented: true
 ---
 
 # Story: US-291 Jev picks matching cars and code proves the deal price
@@ -19,11 +19,11 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the results page, **When** read, **Then** code builds cards with class, model, transmission, seats, mileage, depot, desk type, inclusions, payment timing, free cancellation, supplier and rounded price.
-- [ ] **Given** a same-supplier card, **When** Jev compares it with the booked car twice (0.8), **Then** it is same, better or neither.
-- [ ] **Given** a same or better card cheaper than the booked total, **When** proven, **Then** its deal page opens in the same tab and code reads the exact "Total", the free-cancellation line, mileage and inclusions.
-- [ ] **Given** any page, **When** acting, **Then** "Continue", "Add extras", reserve, pay and cancel controls are never clicked and one tab is kept.
-- [ ] **Given** Jev spend, **When** recorded, **Then** it goes to the existing ledger under the 0.25 USD cap.
+- [x] **Given** the results page, **When** read, **Then** code builds cards with class, model, transmission, seats, mileage, depot, desk type, inclusions, payment timing, free cancellation, supplier and rounded price.
+- [x] **Given** a same-supplier card, **When** Jev compares it with the booked car twice (0.8), **Then** it is same, better or neither.
+- [x] **Given** a same or better card cheaper than the booked total, **When** proven, **Then** its deal page opens in the same tab and code reads the exact "Total", the free-cancellation line, mileage and inclusions.
+- [x] **Given** any page, **When** acting, **Then** "Continue", "Add extras", reserve, pay and cancel controls are never clicked and one tab is kept.
+- [x] **Given** Jev spend, **When** recorded, **Then** it goes to the existing ledger under the 0.25 USD cap.
 
 ## Technical Notes
 

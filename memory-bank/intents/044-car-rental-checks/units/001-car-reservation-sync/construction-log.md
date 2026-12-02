@@ -2,7 +2,7 @@
 unit: 001-car-reservation-sync
 intent: 044-car-rental-checks
 created: "2026-12-02T03:25:00Z"
-last_updated: "2026-12-02T04:17:01Z"
+last_updated: "2026-12-02T18:06:00Z"
 ---
 
 # Construction Log: 001-car-reservation-sync
@@ -27,7 +27,7 @@ last_updated: "2026-12-02T04:17:01Z"
 
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
-| 122-car-reservation-sync | US-286, US-287, US-288, US-289 | tested on staging; awaiting release | 2026-12-02T04:17:01Z |
+| 122-car-reservation-sync | US-286, US-287, US-288, US-289 | ✅ complete | 2026-12-02T18:06:00Z |
 
 ## Execution History
 
@@ -36,3 +36,4 @@ last_updated: "2026-12-02T04:17:01Z"
 | 2026-12-02T03:25:00Z | 122-car-reservation-sync | started | Owner go-ahead "pls proceed"; human checkpoints skipped under the standing waiver (CLAUDE.local.md point 4) |
 | 2026-12-02T03:51:45Z | 122-car-reservation-sync | implemented | Persistence delegated to a worker and reviewed; full suite green |
 | 2026-12-02T04:16:05Z | 122-car-reservation-sync | tested | Staging on cloned production: user 4's car stored and monitored, hotels unchanged, both syncs complete after two return fixes |
+| 2026-12-02T18:06:00Z | 122-car-reservation-sync | completed | Production read-back: user 4's car stored by the 13:55Z sync; releases e23436c and 8fbc393 verified; closed with bolt-complete.cjs |

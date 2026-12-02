@@ -3,7 +3,7 @@ id: 122-car-reservation-sync
 unit: 001-car-reservation-sync
 intent: 044-car-rental-checks
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-car-pages-load-signed-in
   - 002-car-rental-is-a-booking
@@ -11,7 +11,7 @@ stories:
   - 004-bookings-list-shows-cars
 created: "2026-12-02T02:47:58Z"
 started: "2026-12-02T03:25:00Z"
-completed: null
+completed: "2026-12-02T18:05:57Z"
 current_stage: null
 stages_completed:
   - name: plan
@@ -24,7 +24,7 @@ stages_completed:
     completed: "2026-12-02T04:17:01Z"
     artifact: test-walkthrough.md
 requires_bolts: []
-enables_bolts: 
+enables_bolts:
   - 123-car-price-check
 requires_units: []
 blocks: false

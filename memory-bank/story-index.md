@@ -1013,22 +1013,22 @@ Monitor Booking.com car rentals like hotels: sync, signed-in checks, car equival
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-286` | Car pages load signed in | Car rental | Planned | `001-car-reservation-sync/stories/001-car-pages-load-signed-in.md` |
-| `US-287` | A car rental is stored as a booking | Car rental | Planned | `001-car-reservation-sync/stories/002-car-rental-is-a-booking.md` |
-| `US-288` | Account sync reads upcoming car rentals | Car rental | Planned | `001-car-reservation-sync/stories/003-sync-reads-car-rentals.md` |
-| `US-289` | `/bookings` and the CLI list show cars | Car rental | Planned | `001-car-reservation-sync/stories/004-bookings-list-shows-cars.md` |
+| `US-286` | Car pages load signed in | Car rental | Complete | `001-car-reservation-sync/stories/001-car-pages-load-signed-in.md` |
+| `US-287` | A car rental is stored as a booking | Car rental | Complete | `001-car-reservation-sync/stories/002-car-rental-is-a-booking.md` |
+| `US-288` | Account sync reads upcoming car rentals | Car rental | Complete | `001-car-reservation-sync/stories/003-sync-reads-car-rentals.md` |
+| `US-289` | `/bookings` and the CLI list show cars | Car rental | Complete | `001-car-reservation-sync/stories/004-bookings-list-shows-cars.md` |
 
 ### 002-car-price-check
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-290` | The car search opens at the booked rental in the booked currency | Car rental | Planned | `002-car-price-check/stories/001-search-opens-at-booked-rental.md` |
-| `US-291` | Jev picks matching cars and code proves the deal price | Car rental | Planned | `002-car-price-check/stories/002-jev-picks-code-proves-deal.md` |
-| `US-292` | Car equivalence rules decide a saving | Car rental | Planned | `002-car-price-check/stories/003-car-equivalence-rules.md` |
+| `US-290` | The car search opens at the booked rental in the booked currency | Car rental | Complete | `002-car-price-check/stories/001-search-opens-at-booked-rental.md` |
+| `US-291` | Jev picks matching cars and code proves the deal price | Car rental | Complete | `002-car-price-check/stories/002-jev-picks-code-proves-deal.md` |
+| `US-292` | Car equivalence rules decide a saving | Car rental | Complete | `002-car-price-check/stories/003-car-equivalence-rules.md` |
 
 ### 003-car-alerts-and-surfaces
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-293` | Car savings alert tells the user to review it in Booking.com | Car rental | Planned | `003-car-alerts-and-surfaces/stories/001-car-savings-alert.md` |
-| `US-294` | Checks, savings, `/checknow` and notices name the car | Car rental | Planned | `003-car-alerts-and-surfaces/stories/002-commands-and-notices-show-cars.md` |
+| `US-293` | Car savings alert tells the user to review it in Booking.com | Car rental | Complete | `003-car-alerts-and-surfaces/stories/001-car-savings-alert.md` |
+| `US-294` | Checks, savings, `/checknow` and notices name the car | Car rental | Complete | `003-car-alerts-and-surfaces/stories/002-commands-and-notices-show-cars.md` |

@@ -2,11 +2,11 @@
 id: 001-search-opens-at-booked-rental
 unit: 002-car-price-check
 intent: 044-car-rental-checks
-status: draft
+status: complete
 priority: must
 created: "2026-12-02T02:47:58Z"
 assigned_bolt: 123-car-price-check
-implemented: false
+implemented: true
 ---
 
 # Story: US-290 The car search opens at the booked rental in the booked currency
@@ -19,12 +19,12 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** a monitored car, **When** checked, **Then** the URL has pick-up and drop-off coordinates and names, local dates and times, driver age, supplier filter and `prefcurrency` = booked currency.
-- [ ] **Given** the page shows another currency, **When** Booking's currency picker offers the booked one, **Then** the check switches to it.
-- [ ] **Given** the booked currency cannot be shown, **When** checked, **Then** the result is "currency unavailable" and nothing is compared.
-- [ ] **Given** a one-way rental, **When** checked, **Then** the drop-off differs from the pick-up.
-- [ ] **Given** no results or no supplier match, **When** checked, **Then** the result is "no comparable offer".
-- [ ] **Given** user 4 on staging, **When** checked, **Then** Budget cars at Malpensa for 27 Jan 22:00 to 1 Feb 18:30 are listed.
+- [x] **Given** a monitored car, **When** checked, **Then** the URL has pick-up and drop-off coordinates and names, local dates and times, driver age, supplier filter and `prefcurrency` = booked currency.
+- [x] **Given** the page shows another currency, **When** Booking's currency picker offers the booked one, **Then** the check switches to it.
+- [x] **Given** the booked currency cannot be shown, **When** checked, **Then** the result is "currency unavailable" and nothing is compared.
+- [x] **Given** a one-way rental, **When** checked, **Then** the drop-off differs from the pick-up.
+- [x] **Given** no results or no supplier match, **When** checked, **Then** the result is "no comparable offer".
+- [x] **Given** user 4 on staging, **When** checked, **Then** Budget cars at Malpensa for 27 Jan 22:00 to 1 Feb 18:30 are listed.
 
 ## Technical Notes
 

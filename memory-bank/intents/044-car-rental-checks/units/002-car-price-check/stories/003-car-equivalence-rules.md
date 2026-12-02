@@ -2,11 +2,11 @@
 id: 003-car-equivalence-rules
 unit: 002-car-price-check
 intent: 044-car-rental-checks
-status: draft
+status: complete
 priority: must
 created: "2026-12-02T02:47:58Z"
 assigned_bolt: 123-car-price-check
-implemented: false
+implemented: true
 ---
 
 # Story: US-292 Car equivalence rules decide a saving
@@ -19,10 +19,10 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** a proven offer, **When** any of supplier, depot, desk type, dates and times, transmission, class (same or better), mileage, booked inclusions, free cancellation, payment timing or currency differs, **Then** it is rejected with that reason.
-- [ ] **Given** several equivalent offers, **When** selected, **Then** the cheapest wins.
-- [ ] **Given** a saving under 5, **When** decided, **Then** no alert (intent 039).
-- [ ] **Given** hotel checks, **When** decided, **Then** hotel rules are unchanged.
+- [x] **Given** a proven offer, **When** any of supplier, depot, desk type, dates and times, transmission, class (same or better), mileage, booked inclusions, free cancellation, payment timing or currency differs, **Then** it is rejected with that reason.
+- [x] **Given** several equivalent offers, **When** selected, **Then** the cheapest wins.
+- [x] **Given** a saving under 5, **When** decided, **Then** no alert (intent 039).
+- [x] **Given** hotel checks, **When** decided, **Then** hotel rules are unchanged.
 
 ## Technical Notes
 

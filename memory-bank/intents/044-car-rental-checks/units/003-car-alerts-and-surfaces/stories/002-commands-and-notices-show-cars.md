@@ -2,11 +2,11 @@
 id: 002-commands-and-notices-show-cars
 unit: 003-car-alerts-and-surfaces
 intent: 044-car-rental-checks
-status: draft
+status: complete
 priority: must
 created: "2026-12-02T02:47:58Z"
 assigned_bolt: 124-car-alerts-and-surfaces
-implemented: false
+implemented: true
 ---
 
 # Story: US-294 Checks, savings, `/checknow` and notices name the car
@@ -19,11 +19,11 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** car checks, **When** `/checks` and its picker run, **Then** they name the car.
-- [ ] **Given** a car saving, **When** `/savings` runs, **Then** it names the car.
-- [ ] **Given** `/checknow`, **When** a car is checked, **Then** the completion text names the car.
-- [ ] **Given** a stalled car, **When** a stall notice is sent, **Then** it names the car.
-- [ ] **Given** the CLI `checks list`, **When** run, **Then** cars print.
+- [x] **Given** car checks, **When** `/checks` and its picker run, **Then** they name the car.
+- [x] **Given** a car saving, **When** `/savings` runs, **Then** it names the car.
+- [x] **Given** `/checknow`, **When** a car is checked, **Then** the completion text names the car.
+- [x] **Given** a stalled car, **When** a stall notice is sent, **Then** it names the car.
+- [x] **Given** the CLI `checks list`, **When** run, **Then** cars print.
 
 ## Technical Notes
 

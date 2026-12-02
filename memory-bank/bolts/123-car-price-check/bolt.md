@@ -3,14 +3,14 @@ id: 123-car-price-check
 unit: 002-car-price-check
 intent: 044-car-rental-checks
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-search-opens-at-booked-rental
   - 002-jev-picks-code-proves-deal
   - 003-car-equivalence-rules
 created: "2026-12-02T02:47:58Z"
 started: "2026-12-02T04:19:49Z"
-completed: null
+completed: "2026-12-02T18:05:57Z"
 current_stage: null
 stages_completed:
   - name: plan
@@ -22,11 +22,11 @@ stages_completed:
   - name: test
     completed: "2026-12-02T05:21:50Z"
     artifact: test-walkthrough.md
-requires_bolts: 
+requires_bolts:
   - 122-car-reservation-sync
-enables_bolts: 
+enables_bolts:
   - 124-car-alerts-and-surfaces
-requires_units: 
+requires_units:
   - 001-car-reservation-sync
 blocks: false
 complexity:
