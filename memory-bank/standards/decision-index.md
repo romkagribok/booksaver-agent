@@ -1,6 +1,6 @@
 ---
 last_updated: 2026-12-02T03:15:01Z
-total_decisions: 67
+total_decisions: 69
 ---
 
 # Decision Index
