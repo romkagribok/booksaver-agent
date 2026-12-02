@@ -24,11 +24,11 @@ from booksaver.infrastructure.remote_auth.login_worker import (
 )
 
 TOKEN = "t" * 43
-GOOD = {"websocket_token": TOKEN, "width": 480, "height": 960, "device": "mobile", "seconds": 660}
+GOOD = {"websocket_token": TOKEN, "width": 480, "height": 960, "device": "mobile", "seconds": 1860}
 
 
 def test_attempt_validation_accepts_bounded_input() -> None:
-    assert validate_attempt(GOOD) == (TOKEN, (480, 960), True, 660)
+    assert validate_attempt(GOOD) == (TOKEN, (480, 960), True, 1860)
     assert validate_attempt({**GOOD, "device": "desktop"})[2] is False
 
 
@@ -174,7 +174,8 @@ def test_client_starts_attempt_with_token_framebuffer_and_lifetime(control: str)
     sent = json.loads(body)
     assert path == "/attempt"
     assert validate_attempt(sent)[:3] == (TOKEN, (1280, 800), False)
-    assert 600 <= sent["seconds"] <= 660
+    # The worker's watchdog covers the longest slid deadline, not the initial expiry.
+    assert sent["seconds"] == MAX_ATTEMPT_SECONDS == 1860
 
 
 def test_client_recycles_a_held_worker_and_fails_this_attempt(control: str) -> None:

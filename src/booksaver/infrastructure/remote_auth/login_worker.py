@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
+from booksaver.application.remote_auth import ATTEMPT_LIFETIME_CEILING
+
 if TYPE_CHECKING:
     from booksaver.application.remote_auth import RemoteBrowserWork
 
@@ -34,8 +36,9 @@ CONTROL_PORT = 7000
 BROWSER_PORT = 3000
 WEBSOCKET_PORT = 6080
 DISPLAY = ":99"
-# Longest remote_auth.session_timeout_seconds plus a margin for teardown.
-MAX_ATTEMPT_SECONDS = 1860
+# The worker's own watchdog: the longest an attempt can live once viewer activity has slid its
+# deadline (ATTEMPT_LIFETIME_CEILING), plus a margin. The daemon ends attempts earlier.
+MAX_ATTEMPT_SECONDS = int(ATTEMPT_LIFETIME_CEILING.total_seconds()) + 60
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{16,128}")
 _MAX_BODY_BYTES = 1024
 
@@ -215,16 +218,15 @@ class LoginWorkerClient:
         self.browser_endpoint = f"ws://{host}:{BROWSER_PORT}/"
 
     def start(self, work: RemoteBrowserWork) -> None:
-        from datetime import UTC, datetime
-
         width, height = work.framebuffer
-        remaining = int((work.expires_at - datetime.now(UTC)).total_seconds()) + 60
         body = {
             "websocket_token": work.websocket_token,
             "width": width,
             "height": height,
             "device": work.login_device.value,
-            "seconds": max(1, min(remaining, MAX_ATTEMPT_SECONDS)),
+            # Not work.expires_at: viewer activity slides that deadline (Codex review, PR #140).
+            # The daemon enforces it and ends the attempt; this is only the worker's watchdog.
+            "seconds": MAX_ATTEMPT_SECONDS,
         }
         status = self._post("/attempt", json.dumps(body).encode())
         if status == 409:

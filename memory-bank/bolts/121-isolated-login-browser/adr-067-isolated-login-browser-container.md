@@ -32,7 +32,7 @@ Issue #6 asks for a stronger boundary. The owner asked for a minimal change (int
    dropped, `no-new-privileges` is set, and memory, CPU and process count are limited. It is on a
    private network, `booksaver-login`, with the daemon and nothing else.
 2. The worker accepts one attempt per container life and exits when the attempt ends, a child
-   process dies, or its deadline (at most 1860 s) passes. `restart: always` gives the next attempt a
+   process dies, or its watchdog passes: the 30-minute attempt ceiling (ATTEMPT_LIFETIME_CEILING, the bound for a deadline slid by viewer activity) plus 60 s. The daemon enforces the live deadline and ends the attempt earlier. `restart: always` gives the next attempt a
    clean container. The daemon has no Docker socket.
 3. The daemon drives the remote Chromium with Playwright's remote protocol (`playwright run-server
    --unsafe --max-clients 1` in the worker, `chromium.connect` in the daemon). The daemon passes
