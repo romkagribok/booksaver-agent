@@ -1,0 +1,73 @@
+---
+id: 121-isolated-login-browser
+unit: 001-isolated-login-browser
+intent: 043-isolated-login-browser
+type: simple-construction-bolt
+status: planned
+stories:
+  - 001-fresh-locked-down-login-container
+  - 002-daemon-drives-remote-login-browser
+  - 003-daemon-decides-login-success
+created: "2026-12-02T02:44:31Z"
+started: null
+completed: null
+current_stage: null
+stages_completed: []
+requires_bolts: []
+enables_bolts: []
+requires_units: []
+blocks: false
+complexity:
+  avg_complexity: 2
+  avg_uncertainty: 2
+  max_dependencies: 3
+  testing_scope: 3
+---
+
+# Bolt: 121-isolated-login-browser
+
+## Overview
+
+Run the `/connect` display stack and login Chromium in a second, locked-down container that holds
+no secrets and is recycled after every attempt. The daemon drives it remotely and makes the
+deciding session check in its own headless browser.
+
+## Objective
+
+After this bolt the repository has the `login-worker` subcommand, the `booksaver-login` Compose
+service, the remote runner with the websocket passthrough and daemon-side verification, tests for
+each, the ADR and the runbook section. Production is changed only later, through the operations
+agent.
+
+## Stories Included
+
+- [ ] US-283: The login browser runs in a fresh, locked-down container with nothing to steal (001-fresh-locked-down-login-container; Must)
+- [ ] US-284: The daemon drives the remote login browser and pulls only cookies (002-daemon-drives-remote-login-browser; Must)
+- [ ] US-285: Only the daemon's own browser decides that a login worked (003-daemon-decides-login-success; Must)
+
+## Bolt Type
+
+**Type**: simple-construction-bolt
+**Definition**: `.specsmd/aidlc/templates/construction/bolt-types/simple-construction-bolt.md`
+
+## Stages
+
+- [ ] **1. Plan**: Pending → implementation-plan.md
+- [ ] **2. Implement**: Pending → implementation-walkthrough.md
+- [ ] **3. Test**: Pending → test-walkthrough.md
+
+## Expected Outputs
+
+- `booksaver login-worker` and the shared display-process module
+- Remote runner, websocket passthrough, `browser_worker_url` setting
+- `deploy/home-server/compose.yml` with the `booksaver-login` service and network
+- Tests: worker lifecycle, remote runner sequence and failures, daemon-side verification, deployment drift
+- ADR replacing ADR-026's trust-boundary statement; home-server runbook isolation section
+
+## Dependencies
+
+### Bolt Dependencies
+- None
+
+### Enables
+- None
