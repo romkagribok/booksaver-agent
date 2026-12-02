@@ -2,8 +2,8 @@
 version: cars-e23436c
 commit: e23436c
 created: "2026-12-02T06:16:24Z"
-status: deployed-awaiting-read-back
-recorded: "2026-12-02T06:20:00Z"
+status: deployed-verified
+recorded: "2026-12-02T18:06:00Z"
 ---
 
 # Booking.com car rentals: sync, signed-in price checks and alerts (intent 044)
@@ -78,5 +78,6 @@ Bolts 122–124 (US-286 to US-294), GitHub issue #1.
 - **Logs since 06:16Z:** only Telegram `getUpdates` network errors, retried; nothing from this
   release.
 
-Status stays `deployed-awaiting-read-back` until a car check under the follow-up release records
-a car outcome.
+Verified under the follow-up release `8fbc393-car-deal-wait`. User 4's 17:48:56Z car check read
+the signed-in search and the deal page and recorded `no_equivalent_offer` (deal rejected for the
+missing booked inclusion).

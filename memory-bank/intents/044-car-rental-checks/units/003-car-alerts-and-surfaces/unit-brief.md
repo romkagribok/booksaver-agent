@@ -2,7 +2,7 @@
 unit: 003-car-alerts-and-surfaces
 intent: 044-car-rental-checks
 phase: inception
-status: in-progress
+status: complete
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-02T02:47:58Z"

@@ -2,7 +2,7 @@
 unit: 002-car-price-check
 intent: 044-car-rental-checks
 created: "2026-12-02T04:19:49Z"
-last_updated: "2026-12-02T14:30:00Z"
+last_updated: "2026-12-02T18:06:00Z"
 ---
 
 # Construction Log: 002-car-price-check
@@ -27,7 +27,7 @@ last_updated: "2026-12-02T14:30:00Z"
 
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
-| 123-car-price-check | US-290, US-291, US-292 | tested on staging; awaiting release | 2026-12-02T05:21:50Z |
+| 123-car-price-check | US-290, US-291, US-292 | ✅ complete | 2026-12-02T18:06:00Z |
 
 ## Execution History
 
@@ -38,4 +38,4 @@ last_updated: "2026-12-02T14:30:00Z"
 | 2026-12-02T05:21:07Z | 123-car-price-check | tested | Live check: 50 cards, 12 plausible, deal proven and rejected (missing snow chains); no saving, as intended |
 | 2026-12-02T13:57:45Z | 123-car-price-check | production defect | First production car check: `cards:50 \| plausible:12 \| deal_unread` → extraction_failed. Staging replay at 14:22Z read the same deal (rejected for inclusions): intermittent. The deal wait accepted the "Total" heading before the amount rendered |
 | 2026-12-02T14:30:00Z | 123-car-price-check | fixed | Deal wait now requires a fully parsable deal page (up to 25 s); released as a follow-up |
-
+| 2026-12-02T18:06:00Z | 123-car-price-check | completed | Production read-back: user 4's 17:48:56Z car check recorded no_equivalent_offer (deal read, rejected for inclusions) under 8fbc393; closed with bolt-complete.cjs |
