@@ -292,5 +292,5 @@ All of it is from the home server, 2026-12-01, using the production browser stac
 
 | Question | Owner | Due Date | Resolution |
 |----------|-------|----------|------------|
-| Is the WAF SDK host needed once the token is not replayed? | Engineering | Bolt 122 | Staging test with and without it |
+| Is the WAF SDK host needed once the token is not replayed? | Engineering | Bolt 122 | No: staging 2026-12-02 loaded car pages with it blocked |
 | Does the currency picker change the charge currency, or only the display? | Engineering | Bolt 123 | Staging test on user 4's rental |

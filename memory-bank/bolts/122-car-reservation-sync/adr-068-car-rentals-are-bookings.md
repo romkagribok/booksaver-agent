@@ -1,7 +1,7 @@
 ---
 id: ADR-068
 status: accepted
-created: 2026-12-02T04:30:00Z
+created: 2026-12-02T03:45:00Z
 bolt: 122-car-reservation-sync
 ---
 
