@@ -2,7 +2,7 @@
 unit: 002-car-price-check
 intent: 044-car-rental-checks
 phase: inception
-status: stories-defined
+status: in-progress
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-02T02:47:58Z"

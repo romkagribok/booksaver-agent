@@ -1,6 +1,6 @@
 ---
 last_updated: 2026-12-02T03:15:01Z
-total_decisions: 69
+total_decisions: 70
 ---
 
 # Decision Index
@@ -655,4 +655,12 @@ Use this to find relevant prior decisions when working on related features.
 - **Path**: `bolts/122-car-reservation-sync/adr-069-no-replayed-waf-token.md`
 - **Summary**: Session bootstrap drops `aws-waf-token*` cookies so Booking's silent challenge issues a fresh token to the headless browser; CAPTCHA pages end the run and CAPTCHA hosts stay blocked; Booking's silent-challenge script host (`*.edge.sdk.awswaf.com`) is allowed because car search results need it.
 - **Read when**: Changing session cookie restoration, the network guard's AWS WAF hosts, or handling bot walls.
+
+### ADR-070: A cheaper car rental counts only from the same supplier, desk, times and terms
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 123-car-price-check (car-price-check)
+- **Path**: `bolts/123-car-price-check/adr-070-car-equivalence.md`
+- **Summary**: Car offers must match supplier, depots, desk type, local times, transmission, unlimited mileage, booked inclusions, free cancellation and payment timing (code, on the deal page); Jev judges same-or-better class (twice, 0.8); price and currency use the existing gates. Signed-in phone search by coordinates, supplier and prefcurrency; at most three deal pages, no clicks.
+- **Read when**: Changing how car offers are found, compared or proven.
 
