@@ -1121,3 +1121,29 @@ def test_a_single_line_car_booking_link_is_still_classified(monkeypatch):
     assert (result.verified_trip_counts, result.nonhotel_skipped, result.unresolved) == (1, 0, 0)
     assert [raw.get("product_type") for raw in result.reservations].count("car") == 1
 
+
+
+def test_slow_return_to_trip_waits_instead_of_stepping_back_again(monkeypatch):
+    browser = Browser()
+    worker, _result = harness(monkeypatch, browser)
+    trip = TRIPS[0]
+    browser.history = [ROOT, trip]
+    browser.url = DETAILS[0]
+    renders = {"left": 15}
+    backs = []
+    original_back = browser.back
+
+    async def back(target):
+        backs.append(target)
+        return await original_back(target)
+
+    async def read(session):
+        if session.url == trip and renders["left"] > 0:
+            renders["left"] -= 1
+            return snapshot(trip, text="loading")
+        return session.pages[session.url]
+
+    worker.back = back
+    monkeypatch.setattr(reader, "read_inventory_snapshot", read)
+    assert asyncio.run(worker.return_to(trip))
+    assert backs == [trip]

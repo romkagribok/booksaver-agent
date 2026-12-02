@@ -472,8 +472,11 @@ class GroupedInventoryReader:
     async def return_to(self, target: str) -> bool:
         for _ in range(4):
             await self.check()
-            if not await self.back(target):
-                return False
+            # A cross-site return (car page to trip) can still be rendering: once the tab is on
+            # the target, keep waiting; another history step from there has nowhere to go.
+            if not self.same_page(await self.session.get_current_page_url(), target):
+                if not await self.back(target):
+                    return False
             for _ in range(10):
                 await asyncio.sleep(0.2)
                 current = await self.snapshot()
