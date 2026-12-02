@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -553,6 +554,10 @@ class _RunnerBrowser:
         self.closed = False
         self.context = context
         self.context_options: list[dict[str, Any]] = []
+        self.connected = True
+
+    def is_connected(self) -> bool:
+        return self.connected
 
     def new_context(self, **kwargs: Any) -> Any:
         self.context_options.append(kwargs)
@@ -566,9 +571,19 @@ class _RunnerChromium:
     def __init__(self, browser: _RunnerBrowser) -> None:
         self.browser = browser
         self.launch_options: dict[str, Any] = {}
+        self.local_browser: _RunnerBrowser | None = None
+        self.connect_calls: list[tuple[str, dict[str, Any]]] = []
 
     def launch(self, **kwargs: Any) -> _RunnerBrowser:
         self.launch_options = kwargs
+        if self.connect_calls:
+            # Remote mode: the only local launch is the headless verifier browser.
+            self.local_browser = _RunnerBrowser()
+            return self.local_browser
+        return self.browser
+
+    def connect(self, endpoint: str, **kwargs: Any) -> _RunnerBrowser:
+        self.connect_calls.append((endpoint, kwargs))
         return self.browser
 
 
@@ -857,3 +872,157 @@ def test_runner_does_not_start_tools_for_stopped_attempt(
     expected = RemoteAuthStatus.EXPIRED if stop_reason == "expiry" else RemoteAuthStatus.CANCELLED
     assert result.status is expected
     assert callbacks == []
+
+
+class _FakeWorker:
+    instances: list[_FakeWorker] = []
+
+    def __init__(self, base_url: str, fail_start: bool = False) -> None:
+        self.base_url = base_url
+        self.browser_endpoint = "ws://booksaver-login:3000/"
+        self.started: list[RemoteBrowserWork] = []
+        self.ended = False
+        self.fail_start = fail_start
+        _FakeWorker.instances.append(self)
+
+    def start(self, work: RemoteBrowserWork) -> None:
+        if self.fail_start:
+            from booksaver.infrastructure.remote_auth.login_worker import LoginWorkerError
+
+            raise LoginWorkerError("refused")
+        self.started.append(work)
+
+    def end(self) -> None:
+        self.ended = True
+
+
+def _remote_runner(
+    monkeypatch: Any, cookie_states: list[str], *, fail_start: bool = False
+) -> tuple[SystemRemoteBrowserRunner, _RunnerPlaywright, _RunnerContext, list[Any]]:
+    from playwright import sync_api
+
+    from booksaver.infrastructure.remote_auth import browser_runner
+
+    browser = _RunnerBrowser()
+    playwright = _RunnerPlaywright(browser)
+    context = _RunnerContext(cookie_states)
+    browser.context = context
+    verifier_inputs: list[Any] = []
+    verifier = _RunnerVerifier(ServerSessionProbeOutcome.SIGNED_OUT)
+
+    def make_verifier(*args: Any) -> _RunnerVerifier:
+        verifier_inputs.append(args)
+        return verifier
+
+    def no_local_display(*_args: Any) -> None:
+        raise AssertionError("remote mode must not start a local display or tools")
+
+    _FakeWorker.instances = []
+    monkeypatch.setattr(
+        browser_runner,
+        "LoginWorkerClient",
+        lambda url: _FakeWorker(url, fail_start=fail_start),
+    )
+    monkeypatch.setattr(sync_api, "sync_playwright", lambda: _RunnerPlaywrightStarter(playwright))
+    monkeypatch.setattr(browser_runner, "new_mobile_context", lambda *_args: context)
+    monkeypatch.setattr(SystemRemoteBrowserRunner, "_require_tools", no_local_display)
+    monkeypatch.setattr(SystemRemoteBrowserRunner, "_spawn", staticmethod(no_local_display))
+    runner = SystemRemoteBrowserRunner(
+        RemoteAuthSettings(browser_worker_url="http://booksaver-login:7000"),
+        MobileWebSettings(),
+        server_verifier_factory=make_verifier,  # type: ignore[arg-type]
+    )
+    return runner, playwright, context, verifier_inputs
+
+
+def _remote_work() -> RemoteBrowserWork:
+    return RemoteBrowserWork(
+        attempt_id="attempt-1",
+        telegram_user_id=42,
+        websocket_token="ws",
+        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        cancel_event=_NoWaitEvent(),  # type: ignore[arg-type]
+    )
+
+
+def test_remote_runner_drives_worker_browser_and_verifies_locally(monkeypatch: Any) -> None:
+    runner, playwright, context, verifier_inputs = _remote_runner(
+        monkeypatch, ["anonymous", "authenticated", "authenticated"]
+    )
+    work = _remote_work()
+
+    result = runner.run(work, _NoWaitEvent(), lambda: None, lambda: True)
+
+    assert result.status is RemoteAuthStatus.SUCCEEDED
+    assert result.cookies_json == '{"state":"authenticated"}'
+    worker = _FakeWorker.instances[0]
+    assert worker.base_url == "http://booksaver-login:7000"
+    assert worker.started == [work] and worker.ended
+    endpoint, options = playwright.chromium.connect_calls[0]
+    assert endpoint == "ws://booksaver-login:3000/"
+    launch = json.loads(options["headers"]["x-playwright-launch-options"])
+    # The daemon's environment never travels to the login container.
+    assert launch["headless"] is False and "env" not in launch
+    assert "--kiosk" in launch["args"]
+    # The deciding probes run in the daemon's own headless browser, not the login browser.
+    assert playwright.chromium.launch_options == {"headless": True}
+    local = playwright.chromium.local_browser
+    assert local is not None and verifier_inputs[0][0] is local
+    assert verifier_inputs[0][0] is not playwright.chromium.browser
+    assert context.closed and playwright.chromium.browser.closed and local.closed
+
+
+def test_remote_runner_fails_closed_when_worker_refuses(monkeypatch: Any) -> None:
+    runner, playwright, _context, _inputs = _remote_runner(
+        monkeypatch, ["unused"], fail_start=True
+    )
+
+    result = runner.run(_remote_work(), _NoWaitEvent(), lambda: None, lambda: True)
+
+    assert result.status is RemoteAuthStatus.FAILED
+    assert result.failure is RemoteAuthFailure.SETUP_FAILED
+    assert playwright.chromium.connect_calls == []
+    assert playwright.chromium.launch_options == {}
+    assert _FakeWorker.instances[0].ended
+
+
+def test_remote_runner_fails_when_login_browser_disconnects(monkeypatch: Any) -> None:
+    runner, playwright, _context, _inputs = _remote_runner(monkeypatch, ["anonymous"])
+    playwright.chromium.browser.connected = False
+    ready: list[bool] = []
+
+    result = runner.run(_remote_work(), _NoWaitEvent(), lambda: ready.append(True), lambda: True)
+
+    assert result.failure is RemoteAuthFailure.BROWSER_FAILED
+    assert ready == [True]
+    assert _FakeWorker.instances[0].ended
+
+
+def test_remote_runner_saves_nothing_while_local_probe_reads_signed_out(
+    monkeypatch: Any,
+) -> None:
+    cancel = threading.Event()
+    states = ["anonymous", "anonymous", "anonymous"]
+    runner, _playwright, context, _inputs = _remote_runner(monkeypatch, list(states))
+
+    def cookies() -> list[dict[str, str]]:
+        if not context.cookie_states:
+            cancel.set()
+            return [{"state": "anonymous"}]
+        return [{"state": context.cookie_states.pop(0)}]
+
+    context.cookies = cookies  # type: ignore[method-assign]
+    work = RemoteBrowserWork(
+        attempt_id="attempt-1",
+        telegram_user_id=42,
+        websocket_token="ws",
+        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        cancel_event=cancel,
+    )
+    finalizing: list[bool] = []
+
+    result = runner.run(work, _NoWaitEvent(), lambda: None, lambda: finalizing.append(True) or True)
+
+    assert result.status is RemoteAuthStatus.CANCELLED
+    assert result.cookies_json is None
+    assert finalizing == []

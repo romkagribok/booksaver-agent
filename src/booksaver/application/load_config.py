@@ -200,6 +200,11 @@ def load_config(source: ConfigSource) -> Config:
                 str(remote_auth_raw.get("novnc_root", remote_auth_defaults.novnc_root))
             ),
             display=str(remote_auth_raw.get("display", remote_auth_defaults.display)),
+            browser_worker_url=(
+                str(remote_auth_raw["browser_worker_url"])
+                if remote_auth_raw.get("browser_worker_url") is not None
+                else None
+            ),
         )
         if remote_auth_settings.enabled and (
             telegram_bot_settings is None or not telegram_bot_settings.enabled

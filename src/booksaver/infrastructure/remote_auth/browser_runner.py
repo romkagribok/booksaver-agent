@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -40,6 +41,7 @@ from booksaver.domain.remote_auth import (
 )
 from booksaver.infrastructure.browser.playwright_adapter import new_mobile_context
 
+from .login_worker import LoginWorkerClient
 from .network_session import (
     BookingServerSessionVerifier,
     CandidateSessionSnapshot,
@@ -60,6 +62,93 @@ _MAX_TRANSIENT_COOKIE_FAILURES = 3
 def _is_booking_navigation_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
     return host == _BOOKING_HOST or host.endswith(f".{_BOOKING_HOST}")
+
+
+def write_token_file(path: Path, websocket_token: str) -> None:
+    path.write_text(f"{websocket_token}: 127.0.0.1:5900\n", encoding="utf-8")
+    path.chmod(0o600)
+
+
+def display_commands(
+    display: str,
+    framebuffer: tuple[int, int],
+    login_device: LoginDevice,
+    token_file: Path,
+    websocket_port: int,
+) -> list[list[str]]:
+    """Xvfb, x11vnc and websockify for one attempt, in start order."""
+    width, height = framebuffer
+    vnc_command = [
+        "x11vnc",
+        "-display",
+        display,
+        "-rfbport",
+        "5900",
+        "-localhost",
+        "-nopw",
+        "-forever",
+        "-shared",
+        "-noxdamage",
+        # Client keysyms carry case; remote lock state would invert it.
+        "-skip_lockkeys",
+        "-quiet",
+    ]
+    if login_device is LoginDevice.MOBILE:
+        # Touch viewers have no pointer to show; the emulated arrow only confuses.
+        vnc_command.append("-nocursor")
+    return [
+        ["Xvfb", display, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", "-noreset"],
+        vnc_command,
+        [
+            "websockify",
+            "--token-plugin",
+            "TokenFile",
+            "--token-source",
+            str(token_file),
+            f"0.0.0.0:{websocket_port}",
+        ],
+    ]
+
+
+def require_display_tools() -> None:
+    if any(shutil.which(name) is None for name in ("Xvfb", "x11vnc", "websockify")):
+        raise RuntimeError("Remote display components are unavailable")
+
+
+def spawn(command: list[str], env: Mapping[str, str] | None = None) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(  # noqa: S603 - fixed executable/arguments only
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        env=env,
+    )
+
+
+def wait_started(process: subprocess.Popen[bytes]) -> None:
+    time.sleep(0.2)
+    if process.poll() is not None:
+        raise RuntimeError("Remote display component did not start")
+
+
+def terminate(processes: list[subprocess.Popen[bytes]]) -> None:
+    for process in reversed(processes):
+        if process.poll() is None:
+            try:
+                process.terminate()
+            except ProcessLookupError:
+                pass
+    for process in reversed(processes):
+        if process.poll() is None:
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+    processes.clear()
 
 
 @dataclass(frozen=True)
@@ -148,88 +237,70 @@ class SystemRemoteBrowserRunner:
         processes: list[subprocess.Popen[bytes]] = []
         playwright: Any = None
         browser: Any = None
+        verifier_browser: Any = None
         context: Any = None
+        worker: LoginWorkerClient | None = None
         try:
             if work.cancel_event.is_set() or daemon_stop_event.is_set():
                 return _RemoteBrowserExecution(RemoteBrowserResult(RemoteAuthStatus.CANCELLED))
             if work.expired(datetime.now(UTC)):
                 return _RemoteBrowserExecution(RemoteBrowserResult(RemoteAuthStatus.EXPIRED))
-            width, height = work.framebuffer
-            self._require_tools()
+            from playwright.sync_api import sync_playwright
+
             with tempfile.TemporaryDirectory(prefix="booksaver-auth-") as temp_raw:
-                temp_dir = Path(temp_raw)
-                temp_dir.chmod(0o700)
-                token_file = temp_dir / "websockify.tokens"
-                token_file.write_text(
-                    f"{work.websocket_token}: 127.0.0.1:5900\n",
-                    encoding="utf-8",
-                )
-                token_file.chmod(0o600)
-
-                processes.append(
-                    self._spawn(
-                        [
-                            "Xvfb",
-                            self._settings.display,
-                            "-screen",
-                            "0",
-                            f"{width}x{height}x24",
-                            "-nolisten",
-                            "tcp",
-                            "-noreset",
-                        ]
+                if self._settings.browser_worker_url is not None:
+                    worker = LoginWorkerClient(self._settings.browser_worker_url)
+                    worker.start(work)
+                    playwright = sync_playwright().start()
+                    # The login browser runs in the secret-less worker container; the
+                    # deciding server probes run in a local headless browser (ADR-067).
+                    browser = playwright.chromium.connect(
+                        worker.browser_endpoint,
+                        timeout=30_000,
+                        headers={
+                            "x-playwright-launch-options": json.dumps(
+                                {"headless": False, "args": self._chromium_args(work.framebuffer)}
+                            )
+                        },
                     )
-                )
-                self._wait_started(processes[-1])
-                vnc_command = [
-                            "x11vnc",
-                            "-display",
-                            self._settings.display,
-                            "-rfbport",
-                            "5900",
-                            "-localhost",
-                            "-nopw",
-                            "-forever",
-                            "-shared",
-                            "-noxdamage",
-                            # Client keysyms carry case; remote lock state would invert it.
-                            "-skip_lockkeys",
-                            "-quiet",
-                        ]
-                if work.login_device is LoginDevice.MOBILE:
-                    # Touch viewers have no pointer to show; the emulated arrow only confuses.
-                    vnc_command.append("-nocursor")
-                processes.append(self._spawn(vnc_command))
-                self._wait_started(processes[-1])
-                processes.append(
-                    self._spawn(
-                        [
-                            "websockify",
-                            "--token-plugin",
-                            "TokenFile",
-                            "--token-source",
-                            str(token_file),
-                            f"0.0.0.0:{self._settings.websocket_port}",
-                        ]
+                    verifier_browser = playwright.chromium.launch(headless=True)
+
+                    def browser_alive() -> bool:
+                        return bool(browser.is_connected())
+                else:
+                    self._require_tools()
+                    temp_dir = Path(temp_raw)
+                    temp_dir.chmod(0o700)
+                    token_file = temp_dir / "websockify.tokens"
+                    write_token_file(token_file, work.websocket_token)
+                    for command in display_commands(
+                        self._settings.display,
+                        work.framebuffer,
+                        work.login_device,
+                        token_file,
+                        self._settings.websocket_port,
+                    ):
+                        processes.append(self._spawn(command))
+                        self._wait_started(processes[-1])
+
+                    playwright = sync_playwright().start()
+                    browser_env = dict(os.environ)
+                    browser_env["DISPLAY"] = self._settings.display
+                    browser = playwright.chromium.launch(
+                        headless=False,
+                        env=browser_env,
+                        args=self._chromium_args(work.framebuffer),
                     )
-                )
-                self._wait_started(processes[-1])
+                    verifier_browser = browser
 
-                from playwright.sync_api import sync_playwright
+                    def browser_alive() -> bool:
+                        return all(process.poll() is None for process in processes)
 
-                playwright = sync_playwright().start()
-                browser_env = dict(os.environ)
-                browser_env["DISPLAY"] = self._settings.display
-                browser = playwright.chromium.launch(
-                    headless=False,
-                    env=browser_env,
-                    args=self._chromium_args(work.framebuffer),
-                )
                 descriptor = playwright.devices[
                     self._mobile_settings.profile.playwright_device_name
                 ]
                 verifier = self._server_verifier_factory(
-                    browser,
+                    verifier_browser,
                     self._mobile_settings,
                     descriptor,
                     work,
@@ -263,7 +334,7 @@ class SystemRemoteBrowserRunner:
                         return _RemoteBrowserExecution(
                             RemoteBrowserResult(RemoteAuthStatus.EXPIRED)
                         )
-                    if any(process.poll() is not None for process in processes):
+                    if not browser_alive():
                         return _RemoteBrowserExecution(
                             RemoteBrowserResult(
                                 RemoteAuthStatus.FAILED,
@@ -328,7 +399,8 @@ class SystemRemoteBrowserRunner:
                 )
             )
         finally:
-            for resource in (context, browser):
+            local_verifier = verifier_browser if verifier_browser is not browser else None
+            for resource in (context, browser, local_verifier):
                 if resource is not None:
                     try:
                         resource.close()
@@ -340,6 +412,8 @@ class SystemRemoteBrowserRunner:
                 except Exception:
                     pass
             self._terminate(processes)
+            if worker is not None:
+                worker.end()
 
     @staticmethod
     def _verified_execution(
@@ -478,45 +552,12 @@ class SystemRemoteBrowserRunner:
             lambda page: page.on("download", lambda download: download.cancel()),
         )
 
-    @staticmethod
-    def _spawn(command: list[str]) -> subprocess.Popen[bytes]:
-        return subprocess.Popen(  # noqa: S603 - fixed executable/arguments only
-            command,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-
-    @staticmethod
-    def _wait_started(process: subprocess.Popen[bytes]) -> None:
-        time.sleep(0.2)
-        if process.poll() is not None:
-            raise RuntimeError("Remote display component did not start")
-
-    @staticmethod
-    def _terminate(processes: list[subprocess.Popen[bytes]]) -> None:
-        for process in reversed(processes):
-            if process.poll() is None:
-                try:
-                    process.terminate()
-                except ProcessLookupError:
-                    pass
-        for process in reversed(processes):
-            if process.poll() is None:
-                try:
-                    process.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    try:
-                        process.kill()
-                    except ProcessLookupError:
-                        pass
-        processes.clear()
+    _spawn = staticmethod(spawn)
+    _wait_started = staticmethod(wait_started)
+    _terminate = staticmethod(terminate)
 
     def _require_tools(self) -> None:
-        missing = [name for name in ("Xvfb", "x11vnc", "websockify") if shutil.which(name) is None]
-        if missing:
-            raise RuntimeError("Remote display components are unavailable")
+        require_display_tools()
         self._require_viewer_modules()
 
     def _require_viewer_modules(self) -> None:

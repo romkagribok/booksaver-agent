@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+from urllib.parse import urlparse
 
 from booksaver.application.dom_incident import DomIncidentRecorder, DomIncidentRepository
 from booksaver.application.remote_auth import RemoteAuthenticationManager
@@ -24,6 +25,7 @@ from booksaver.infrastructure.telegram.connect_command import ReconnectNotifier
 
 from .browser_runner import SystemRemoteBrowserRunner
 from .gateway import RemoteAuthGatewayRunner, RemoteAuthHttpApp
+from .login_worker import WEBSOCKET_PORT, LoginWorkerClient, StreamPassthrough
 from .telegram_init_data import TelegramInitDataVerifier
 
 
@@ -32,12 +34,17 @@ class RemoteAuthRuntime:
     manager: RemoteAuthenticationManager
     reconnect_notifier: ReconnectNotifier
     gateway: RemoteAuthGatewayRunner
+    passthrough: StreamPassthrough | None = None
 
     def run(self, stop_event: threading.Event) -> None:
+        if self.passthrough is not None:
+            self.passthrough.serve_in_background()
         try:
             self.gateway.run(stop_event)
         finally:
             self.manager.stop_all()
+            if self.passthrough is not None:
+                self.passthrough.close()
 
 
 def build_remote_auth_runtime(
@@ -113,4 +120,13 @@ def build_remote_auth_runtime(
         settings,
         RemoteAuthHttpApp(settings, manager, verifier),
     )
-    return RemoteAuthRuntime(manager, reconnect, gateway)
+    passthrough = None
+    if settings.browser_worker_url is not None:
+        # A worker attempt left over from before a daemon restart would refuse the next one.
+        LoginWorkerClient(settings.browser_worker_url).end()
+        worker_host = urlparse(settings.browser_worker_url).hostname or ""
+        passthrough = StreamPassthrough(
+            (settings.listen_host, settings.websocket_port),
+            (worker_host, WEBSOCKET_PORT),
+        )
+    return RemoteAuthRuntime(manager, reconnect, gateway, passthrough)

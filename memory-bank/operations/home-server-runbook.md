@@ -230,6 +230,36 @@ The copy of the VPS's data taken at the cutover used `deploy/home-server/export_
 empty volume (release record). **Never run `docker compose down -v` here now:** it deletes
 production's data. To restore, use a nightly copy below.
 
+### Isolated login browser (ADR-067)
+
+`compose.yml` runs a second container, `booksaver-login` (`booksaver login-worker`), for the
+`/connect` browser. It has no secret, no config and no volume. It is on the private network
+`booksaver-login` with the daemon only, and it restarts after every login attempt.
+`config.toml` must set `[remote_auth] browser_worker_url = "http://booksaver-login:7000"`;
+`booksaver config show` prints it. Isolation checks, read-only:
+
+```bash
+ssh homeserver 'docker inspect booksaver-login --format "{{json .Mounts}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}} {{json .NetworkSettings.Networks}} {{.RestartCount}} {{.State.StartedAt}}"'
+ssh homeserver 'docker exec booksaver-login sh -c "env | grep ^BOOKSAVER_ | cut -d= -f1; ls /data"'
+# During a login: BOOKSAVER_ variables per process (Chromium, node, Xvfb, x11vnc, websockify: none)
+ssh homeserver 'docker exec booksaver-login python -c "
+import os
+for pid in filter(str.isdigit, os.listdir(\"/proc\")):
+    try:
+        cmd = open(f\"/proc/{pid}/cmdline\", \"rb\").read().split(b\"\\0\")[0].decode()
+        env = open(f\"/proc/{pid}/environ\", \"rb\").read().split(b\"\\0\")
+    except OSError:
+        continue
+    print(os.path.basename(cmd)[:30], sum(e.startswith(b\"BOOKSAVER_\") for e in env))
+" | sort | uniq -c'
+```
+
+Expected: `[]` mounts, `true`, `[ALL]`, `[no-new-privileges:true]`, limits set, only
+`booksaver-login`. The only `BOOKSAVER_` variable in the container is the image's
+`BOOKSAVER_CONFIG` path, held by `docker-init` and the worker; every browser and display process
+shows `0`. `ls /data` is refused (root-owned empty `tmpfs`). After an attempt ends, `RestartCount` goes up by one.
+`docker logs booksaver-login` shows only the worker's own lines; it never logs tokens.
+
 What Booking.com looks like from here (2026-11-30): the account page answers a cookie-less
 request with a plain redirect to sign-in and no bot challenge, where the VPS gets a challenge;
 `cars.booking.com` answers 200, where the VPS gets a CAPTCHA.

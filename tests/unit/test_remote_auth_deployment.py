@@ -79,7 +79,10 @@ def test_home_server_compose_runs_booksaver_like_the_root_compose() -> None:
     )
 
     def service_settings(filename: str) -> set[str]:
-        lines = (ROOT / filename).read_text().split("\n  caddy:")[0].splitlines()
+        # Only the `booksaver` service: the home file's isolated login service (ADR-067) and
+        # the root file's Caddy are not part of the comparison.
+        text = (ROOT / filename).read_text()
+        lines = text.split("\n  caddy:")[0].split("\n  booksaver-login:")[0].splitlines()
         return {line.strip() for line in lines if line.strip().startswith(shared)}
 
     assert service_settings("deploy/home-server/compose.yml") == service_settings(
@@ -115,3 +118,37 @@ def test_home_server_data_export_carries_database_and_sessions_but_not_process_f
     assert not names & {"booksaver.pid", "heartbeat", "config.toml", "booksaver.db-wal"}
     with sqlite3.connect(restored / "booksaver.db") as db:
         assert db.execute("select v from t").fetchone() == (42,)
+
+
+def _home_login_service() -> list[str]:
+    compose = (ROOT / "deploy/home-server/compose.yml").read_text()
+    section = compose.split("\n  booksaver-login:\n")[1].split("\nnetworks:")[0]
+    active = (line.split("#")[0].strip() for line in section.splitlines())
+    return [line for line in active if line]
+
+
+def test_home_login_container_holds_nothing_worth_stealing() -> None:
+    # US-283: no secret, no volume, no config, and a locked-down private container.
+    service = _home_login_service()
+    assert not any("BOOKSAVER_" in line for line in service)
+    assert not any(line.startswith(("volumes:", "env_file:", "ports:")) for line in service)
+    for setting in (
+        'command: ["login-worker"]',
+        "restart: always",
+        "read_only: true",
+        "cap_drop: [ALL]",
+        'security_opt: ["no-new-privileges:true"]',
+        "mem_limit: 1g",
+        "pids_limit: 512",
+        "networks: [booksaver-login]",
+        "- /data:size=1m,mode=0700",
+    ):
+        assert setting in service
+    assert any(line.startswith("cpus:") for line in service)
+
+
+def test_home_daemon_reaches_the_login_container_on_a_private_network() -> None:
+    compose = (ROOT / "deploy/home-server/compose.yml").read_text()
+    active = [line.split("#")[0].strip() for line in compose.splitlines()]
+    assert "networks: [edge, booksaver-login]" in active
+    assert "name: booksaver-login" in active

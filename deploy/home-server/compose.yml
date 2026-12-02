@@ -28,11 +28,39 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-    networks: [edge]
+    networks: [edge, booksaver-login]
+
+  # The /connect login browser (ADR-067). It gets no secret, no config and no volume, and
+  # reaches only the daemon on a private network. The worker serves one login attempt and
+  # exits; `restart: always` brings a clean container for the next one.
+  booksaver-login:
+    image: booksaver-agent:latest
+    container_name: booksaver-login
+    command: ["login-worker"]
+    restart: always
+    init: true
+    environment:
+      - HOME=/tmp
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      # The image declares VOLUME /data; without this Docker would add an anonymous, writable
+      # volume that survives restarts. A root-owned empty tmpfs leaves nothing to read or keep.
+      - /data:size=1m,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.5
+    pids_limit: 512
+    shm_size: 512m
+    networks: [booksaver-login]
 
 networks:
   edge:
     external: true
+  booksaver-login:
+    name: booksaver-login
 
 volumes:
   booksaver-data:

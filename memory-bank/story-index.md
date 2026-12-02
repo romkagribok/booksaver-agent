@@ -992,3 +992,15 @@ Move BookSaver production from the VPS to the owner's home server.
 |-------|-------|-----|--------|------|
 | `US-278` | BookSaver is rehearsed at home on a copy of production | Home server | Complete | `004-cutover/stories/001-rehearsal-on-a-copy.md` |
 | `US-279` | Production moves home with the VPS held as rollback | Home server | Complete | `004-cutover/stories/002-cutover-with-rollback.md` |
+
+## 043-isolated-login-browser
+
+Run the `/connect` login browser in its own container with no secrets or data (issue #6).
+
+### 001-isolated-login-browser
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-283` | The login browser runs in a fresh, locked-down container with nothing to steal | Login isolation | Planned | `001-isolated-login-browser/stories/001-fresh-locked-down-login-container.md` |
+| `US-284` | The daemon drives the remote login browser and pulls only cookies | Login isolation | Planned | `001-isolated-login-browser/stories/002-daemon-drives-remote-login-browser.md` |
+| `US-285` | Only the daemon's own browser decides that a login worked | Login isolation | Planned | `001-isolated-login-browser/stories/003-daemon-decides-login-success.md` |
