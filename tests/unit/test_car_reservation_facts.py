@@ -191,7 +191,7 @@ def matching_offer(**changes):
     base = dict(
         supplier="Budget", pick_up_name="Test Airport", drop_off_name="Test Airport",
         pick_up_local=(1, 27, 22, 0), drop_off_local=(2, 1, 18, 30), transmission="automatic",
-        shuttle=False, unlimited_mileage=True, free_cancellation=True, payment="pay_now",
+        desk="terminal", unlimited_mileage=True, free_cancellation=True, payment="pay_now",
         inclusions=("snow chains", "Extra"),
     )
     base.update(changes)
@@ -208,7 +208,8 @@ def test_matching_offer_passes_every_car_rule():
     ({"supplier": "Sixt"}, "supplier"),
     ({"pick_up_name": "Test Airport T2"}, "pick_up_depot"),
     ({"drop_off_name": "Other City"}, "drop_off_depot"),
-    ({"shuttle": True}, "desk_type"),
+    ({"desk": "shuttle"}, "desk_type"),
+    ({"desk": "unknown"}, "desk_type"),
     ({"pick_up_local": (1, 27, 10, 0)}, "pick_up_time"),
     ({"drop_off_local": (2, 2, 18, 30)}, "drop_off_time"),
     ({"transmission": "manual"}, "transmission"),

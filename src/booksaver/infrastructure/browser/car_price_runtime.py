@@ -26,7 +26,7 @@ from ...domain.browser_executor import (
     PriceExecutionStatus,
     RefundabilityEvidence,
 )
-from ...domain.car_rental import CarFacts, CarOffer, car_offer_rejections
+from ...domain.car_rental import CarFacts, CarOffer, car_offer_rejections, desk_kind
 from ...domain.value_objects import Money
 from ..llm.typesafe_client import choice_question
 from .jev_price_executor import (
@@ -200,7 +200,8 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
         # The deal page's own terms win; the card only fills what the deal page omits.
         transmission=next((line.casefold() for line in lines if line in {"Automatic", "Manual"}),
                           card.transmission),
-        shuttle="Shuttle Bus" in lines,
+        desk=desk_kind(" ".join(line for line in lines if line == "Shuttle Bus"
+                                or re.search(r"\b(?:counter|desk)\b.*\bterminal\b", line, re.I))),
         unlimited_mileage="Unlimited mileage" in lines, free_cancellation=True, payment=payment,
         inclusions=_inclusions(lines) or _inclusions(list(card.lines)),
     )

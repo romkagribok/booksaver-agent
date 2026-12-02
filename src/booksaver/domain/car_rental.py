@@ -130,11 +130,21 @@ class CarOffer:
     pick_up_local: tuple[int, int, int, int]  # month, day, hour, minute as shown on the deal page
     drop_off_local: tuple[int, int, int, int]
     transmission: str
-    shuttle: bool
+    desk: str  # desk_kind() of the deal page: "terminal", "shuttle" or "unknown"
     unlimited_mileage: bool
     free_cancellation: bool
     payment: str
     inclusions: tuple[str, ...] = ()
+
+
+def desk_kind(text: str) -> str:
+    """Booking's pick-up desk wording, reduced to the two kinds both pages state."""
+    folded = text.casefold()
+    if "shuttle" in folded:
+        return "shuttle"
+    if "terminal" in folded:
+        return "terminal"
+    return "unknown"
 
 
 def _same(left: str, right: str) -> bool:
@@ -158,7 +168,8 @@ def car_offer_rejections(booked: CarFacts, offer: CarOffer) -> tuple[str, ...]:
         reasons.append("pick_up_depot")
     if not _same(offer.drop_off_name, booked.drop_off.name):
         reasons.append("drop_off_depot")
-    if offer.shuttle != ("shuttle" in booked.pick_up.desk.casefold()):
+    # The same desk must be shown, not merely no different one: unknown on either side rejects.
+    if offer.desk == "unknown" or offer.desk != desk_kind(booked.pick_up.desk):
         reasons.append("desk_type")
     if offer.pick_up_local != _local(booked.pick_up_at):
         reasons.append("pick_up_time")

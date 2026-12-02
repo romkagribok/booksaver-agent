@@ -42,6 +42,7 @@ Customer rating 8.2 Very good, for Budget at Test Airport"""
 DEAL = """Skip to main content
 Your deal
 Free cancellation up to 48 hours before pick-up
+Rental counter in terminal
 SUV
 Alfa Romeo Stelvio 4x4 or similar
 Automatic
@@ -263,7 +264,7 @@ approx.
     deal = parse_deal_page(lean, card, "EUR")
     assert deal is not None and deal.total.amount == Decimal("321.49")
     assert deal.offer.payment == "pay_now" and deal.offer.supplier == "Budget"
-    assert deal.offer.inclusions == ("Snow Chains",) and not deal.offer.shuttle
+    assert deal.offer.inclusions == ("Snow Chains",) and deal.offer.desk == "terminal"
     pay_later = parse_car_card(DEAL_HREF, CARD + "\nPay at pick-up", "EUR")
     assert pay_later is not None
     assert parse_deal_page(lean, pay_later, "EUR").offer.payment == "pay_at_pickup"  # type: ignore[union-attr]
@@ -331,3 +332,13 @@ def test_deal_payment_wins_and_a_different_car_is_rejected():
 
     result, _, steps = run(pages)
     assert result.status is PriceExecutionStatus.UNAVAILABLE and "deal_rejected:car" in steps
+
+
+def test_deal_without_desk_evidence_is_not_the_same_desk():
+    from booksaver.domain.car_rental import car_offer_rejections
+
+    card = parse_car_card(DEAL_HREF, CARD, "EUR")
+    assert card is not None
+    bare = parse_deal_page(DEAL.replace("Rental counter in terminal\n", ""), card, "EUR")
+    assert bare is not None and bare.offer.desk == "unknown"
+    assert "desk_type" in car_offer_rejections(booked_facts(), bare.offer)

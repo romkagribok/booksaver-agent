@@ -101,3 +101,13 @@ def test_an_unconfirmed_reservation_names_the_facts_it_is_missing() -> None:
     )
     _subject, body = stall_message(held, StallReason.TOTAL_UNCONFIRMED)
     assert "can't confirm this reservation's booked total or room type from" in body
+
+
+def test_a_car_held_for_unreadable_details_stalls_and_says_so() -> None:
+    held = _reservation(
+        eligibility=EligibilityStatus.INELIGIBLE,
+        eligibility_reasons=frozenset({EligibilityReason.MISSING_CAR_FACTS}),
+    )
+    reason = stall_reason(held, NOW)
+    assert reason is StallReason.TOTAL_UNCONFIRMED
+    assert "car details" in stall_message(held, reason)[1]
