@@ -186,7 +186,7 @@ def test_class_jev_rejects_is_never_opened():
         return search_page(url, [(DEAL_HREF, CARD)])
 
     result, visited, _ = run(pages, Decider(answer="neither"))
-    assert result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+    assert result.status is PriceExecutionStatus.UNAVAILABLE
     assert len(visited) == 1
 
 
@@ -198,7 +198,7 @@ def test_deal_failing_a_car_rule_is_not_offered():
         return search_page(url, [(DEAL_HREF, CARD)])
 
     result, _, steps = run(pages)
-    assert result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+    assert result.status is PriceExecutionStatus.UNAVAILABLE
     assert "deal_rejected:drop_off_time" in steps
 
 

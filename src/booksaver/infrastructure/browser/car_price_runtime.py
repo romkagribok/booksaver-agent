@@ -59,7 +59,7 @@ CAR_PAGE_JS = r"""(() => {
  }
  return JSON.stringify({url: location.href, title: document.title,
    text: (document.body ? document.body.innerText : '').slice(0, 20000), cards,
-   signIn: !!document.querySelector('[data-testid="header-sign-in-button"]')});
+   signIn: !!document.querySelector('[data-testid*="sign-in-button"]')});
 })()"""
 
 
@@ -335,11 +335,8 @@ async def run_car_price_check(
         ))
     record(f"offers:{len(offers)}")
     if not offers:
-        # No same-supplier car at all is "no availability"; cars that failed a rule are no
-        # valid observation. Neither is a saving and neither is an error.
-        return JevPriceRuntimeResult(
-            PriceExecutionStatus.UNAVAILABLE if not cards
-            else PriceExecutionStatus.NO_VALID_OBSERVATION)
+        # No equivalent rental is on offer (the steps above say why): not a saving, not an error.
+        return JevPriceRuntimeResult(PriceExecutionStatus.UNAVAILABLE)
     return JevPriceRuntimeResult(
         PriceExecutionStatus.OBSERVED,
         observation=TypedObservation(facts=facts, offers=tuple(offers),
