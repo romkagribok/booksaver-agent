@@ -141,6 +141,7 @@ def test_home_login_container_holds_nothing_worth_stealing() -> None:
         "mem_limit: 1g",
         "pids_limit: 512",
         "networks: [booksaver-login]",
+        "- /data:size=1m,mode=0700",
     ):
         assert setting in service
     assert any(line.startswith("cpus:") for line in service)

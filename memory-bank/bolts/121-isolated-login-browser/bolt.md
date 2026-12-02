@@ -3,16 +3,25 @@ id: 121-isolated-login-browser
 unit: 001-isolated-login-browser
 intent: 043-isolated-login-browser
 type: simple-construction-bolt
-status: planned
+status: in-progress
 stories:
   - 001-fresh-locked-down-login-container
   - 002-daemon-drives-remote-login-browser
   - 003-daemon-decides-login-success
 created: "2026-12-02T02:44:31Z"
-started: null
+started: "2026-12-02T02:59:56Z"
 completed: null
-current_stage: null
-stages_completed: []
+current_stage: test
+stages_completed:
+  - name: plan
+    completed: "2026-12-02T02:59:56Z"
+    artifact: implementation-plan.md
+  - name: implement
+    completed: "2026-12-02T03:15:01Z"
+    artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-12-02T03:18:02Z"
+    artifact: test-walkthrough.md
 requires_bolts: []
 enables_bolts: []
 requires_units: []
@@ -38,6 +47,7 @@ After this bolt the repository has the `login-worker` subcommand, the `booksaver
 service, the remote runner with the websocket passthrough and daemon-side verification, tests for
 each, the ADR and the runbook section. Production is changed only later, through the operations
 agent.
+Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.md point 4).
 
 ## Stories Included
 
@@ -52,9 +62,9 @@ agent.
 
 ## Stages
 
-- [ ] **1. Plan**: Pending → implementation-plan.md
-- [ ] **2. Implement**: Pending → implementation-walkthrough.md
-- [ ] **3. Test**: Pending → test-walkthrough.md
+- [x] **1. Plan**: Complete → implementation-plan.md (checkpoint skipped under the standing waiver)
+- [x] **2. Implement**: Complete → implementation-walkthrough.md (checkpoint skipped under the standing waiver)
+- [x] **3. Test**: Complete → test-walkthrough.md (checkpoint skipped under the standing waiver). The bolt is closed with `bolt-complete.cjs` after the production read-back of the remaining criteria
 
 ## Expected Outputs
 

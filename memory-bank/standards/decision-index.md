@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-10-12T21:55:29Z
-total_decisions: 66
+last_updated: 2026-12-02T03:15:01Z
+total_decisions: 67
 ---
 
 # Decision Index
@@ -17,6 +17,18 @@ Use this to find relevant prior decisions when working on related features.
 ---
 
 ## Decisions
+
+### ADR-067: Isolated login browser container
+- **Status**: accepted
+- **Date**: 2026-12-02
+- **Bolt**: 121-isolated-login-browser (isolated-login-browser)
+- **Path**: `bolts/121-isolated-login-browser/adr-067-isolated-login-browser-container.md`
+- **Summary**: The `/connect` display stack and login Chromium run in a secret-less, read-only,
+  capability-free `booksaver-login` container on a private network, one attempt per container
+  life; the daemon drives it over Playwright's remote protocol, passes the viewer stream through
+  unread, and decides success with its own headless probe. Replaces ADR-026's trust-boundary statement.
+- **Read when**: Changing `/connect`, the login worker, `remote_auth.browser_worker_url`, the home
+  Compose file, or the login threat model.
 
 ### ADR-046: Secret-safe admin API funding provenance
 - **Status**: superseded by ADR-063
@@ -245,7 +257,7 @@ Use this to find relevant prior decisions when working on related features.
   persistence, eligibility, guided rebooking, or monitoring projection lifecycle.
 
 ### ADR-026: Telegram-bound HTTPS remote browser login
-- **Status**: accepted
+- **Status**: accepted; trust-boundary statement superseded by ADR-067
 - **Date**: 2026-07-20
 - **Bolt**: 026-remote-authentication-gateway (remote-authentication-gateway)
 - **Path**: `bolts/026-remote-authentication-gateway/adr-026-telegram-bound-remote-browser-login.md`

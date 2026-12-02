@@ -19,8 +19,8 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the production deployment, **When** the owner inspects `booksaver-login`, **Then** it has no mounts, no `BOOKSAVER_` variable, a read-only root, `CapDrop: [ALL]`, `no-new-privileges`, memory, CPU and process limits, and `booksaver-login` as its only network.
-- [ ] **Given** a login in progress, **When** the owner reads the login Chromium's `/proc/<pid>/environ` in the container, **Then** no `BOOKSAVER_` variable is present, and `/data` does not exist.
+- [ ] **Given** the production deployment, **When** the owner inspects `booksaver-login`, **Then** it has no mounts, no secret variable (only the image's `BOOKSAVER_CONFIG` path), a read-only root, `/data` as an empty root-owned `tmpfs`, `CapDrop: [ALL]`, `no-new-privileges`, memory, CPU and process limits, and `booksaver-login` as its only network.
+- [ ] **Given** a login in progress, **When** the owner reads the login Chromium's `/proc/<pid>/environ` in the container, **Then** no `BOOKSAVER_` variable is present, and the same holds for the Playwright server and the display processes.
 - [ ] **Given** a worker that has accepted an attempt, **When** a second start request arrives, **Then** it is refused.
 - [ ] **Given** an attempt that succeeds, is cancelled or fails, **When** the daemon ends it, **Then** the worker stops its child processes and exits, and Compose starts a fresh container (`RestartCount` +1, `StartedAt` after the attempt ended).
 - [ ] **Given** a daemon that stops mid-attempt, **When** the attempt's time limit plus the margin passes, **Then** the worker exits on its own.

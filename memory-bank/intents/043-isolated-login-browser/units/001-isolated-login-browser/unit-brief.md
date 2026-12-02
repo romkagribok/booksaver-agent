@@ -72,8 +72,8 @@ session check and the session storage.
 
 ## Success Criteria
 
-- [ ] In production the login container has no mounts, no `BOOKSAVER_` variable (its own or its
-  Chromium's), a read-only root, every capability dropped and `booksaver-login` as its only network.
+- [ ] In production the login container has no mounts and no secret variable, its browser and
+  display processes have no `BOOKSAVER_` variable, `/data` is an empty root-owned `tmpfs`, a read-only root, every capability dropped and `booksaver-login` as its only network.
 - [ ] The container restarts after every attempt.
 - [ ] The owner completes `/connect` on an iPhone in Telegram, with paste and an app switch, and the
   session is saved after the daemon's own probe accepted it.

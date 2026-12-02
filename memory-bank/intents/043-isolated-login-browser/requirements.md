@@ -3,7 +3,7 @@ intent: 043-isolated-login-browser
 phase: inception
 status: inception-complete
 created: "2026-12-02T02:44:31Z"
-updated: "2026-12-02T02:44:31Z"
+updated: "2026-12-02T03:15:01Z"
 ---
 
 # Requirements: Run the login browser in its own container
@@ -51,8 +51,16 @@ lists; they are named under Non-goals.
   Xvfb, x11vnc, websockify and the login Chromium. It gets no `BOOKSAVER_*` variable, no `.env`,
   no `config.toml` and no volume, and it cannot open the daemon's SQLite file or session files.
 - **Acceptance Criteria**: In production, `docker inspect booksaver-login` shows no mounts and no
-  `BOOKSAVER_` variable; reading `/proc/<chromium pid>/environ` inside the container during a
-  login shows no `BOOKSAVER_` variable; `/data` does not exist in the container.
+  secret variable (the only `BOOKSAVER_` variable is the image's `BOOKSAVER_CONFIG` path);
+  reading `/proc/<pid>/environ` for Chromium, the Playwright server and the display processes
+  during a login shows no `BOOKSAVER_` variable at all; `/data` is an empty, root-owned `tmpfs`
+  that the worker can neither read nor write.
+- **Amendment, 2026-12-02 (construction)**: the first version said "no `BOOKSAVER_` variable" and
+  "`/data` does not exist". The integration probe in bolt 121 showed that the image's
+  `ENV BOOKSAVER_CONFIG` (a path, not a secret) cannot be unset per service, and that the
+  image's `VOLUME /data` gives every container an anonymous writable volume that survives
+  restarts. The worker strips every `BOOKSAVER_` variable from its child processes, and Compose
+  overlays `/data` with a tiny root-owned `tmpfs`.
 - **Priority**: Must
 
 ### FR-2: The login container is locked down

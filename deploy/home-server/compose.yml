@@ -44,6 +44,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=512m,mode=1777
+      # The image declares VOLUME /data; without this Docker would add an anonymous, writable
+      # volume that survives restarts. A root-owned empty tmpfs leaves nothing to read or keep.
+      - /data:size=1m,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g
