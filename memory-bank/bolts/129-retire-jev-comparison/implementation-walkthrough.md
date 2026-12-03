@@ -30,6 +30,7 @@ is what it effectively did since the comparison arm was disabled on 2026-10-13.
 - [x] `config.toml.example` - section documents the caps only
 - [x] `scripts/inventory_refresh_probe.py`, `tests/unit/test_inventory_refresh_probe.py` - removed
 - [x] Test fixtures in five files - no `schedule.check_interval`
+- [x] `package.json`, `package-lock.json` - `js-yaml` 4.3.0 → 4.3.2 for the two high-severity alerts Dependabot raised on enabling (validator tooling only, not runtime); validators pass
 - [x] GitHub - Dependabot alerts and security updates on, delete branch on merge on (2026-12-03T23:49:15Z)
 
 ### Key Decisions
