@@ -101,3 +101,26 @@ def recovery_message(reservation: MonitoredReservation) -> tuple[str, str]:
         f"BookSaver: {name} is being checked again",
         f"Price checks for {name} are working again.",
     )
+
+
+_OWNER_CAUSES = {
+    StallReason.SYNC_FAILING: "their reservations can't be read from their account",
+    StallReason.TOTAL_UNCONFIRMED: "a reservation's booking facts can't be confirmed",
+    StallReason.CHECKS_FAILING: "price checks keep failing",
+}
+
+
+def owner_stall_message(user_label: str, reason: StallReason) -> tuple[str, str]:
+    """The owner's line about another user's stall; never names the property or booking."""
+    return (
+        f"BookSaver: {user_label} has a reservation that isn't being checked",
+        f"One of {user_label}'s reservations has had no verified price for over 24 hours: "
+        f"{_OWNER_CAUSES[reason]}. They were told. Check the daemon logs.",
+    )
+
+
+def owner_recovery_message(user_label: str) -> tuple[str, str]:
+    return (
+        f"BookSaver: {user_label}'s reservation is being checked again",
+        f"A stalled reservation for {user_label} has a verified price again. They were told.",
+    )

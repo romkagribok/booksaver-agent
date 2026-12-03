@@ -4,9 +4,9 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
-from booksaver.domain.user import User, UserAccessState, UserRole
+from booksaver.domain.user import User, UserAccessState, UserRole, user_label
 
 from .access import AccessControl
 from .admin_usage import AdminUsageProvider
@@ -43,22 +43,6 @@ def _resolve_user(users: SqliteUserRepository, token: str) -> User | None:
     except ValueError:
         return None
     return users.get_by_id(as_int)
-
-
-class _UserLabelFields(Protocol):
-    @property
-    def user_id(self) -> int: ...
-
-    @property
-    def telegram_username(self) -> str | None: ...
-
-
-def _user_label(user: _UserLabelFields) -> str:
-    """Human-safe admin label; Telegram numeric identities are never exposed."""
-    username = user.telegram_username
-    if username:
-        return f"@{username.lstrip('@')}"
-    return f"User #{user.user_id} (no @username)"
 
 
 def register_admin_commands(
@@ -204,7 +188,7 @@ def register_admin_commands(
                 [
                     {
                         "text": (
-                            f"{_user_label(user)} · {user.access_state.value}"
+                            f"{user_label(user)} · {user.access_state.value}"
                         ),
                         "callback_data": f"admin:{action}:{user.user_id}",
                     }
@@ -279,7 +263,7 @@ def register_admin_commands(
                     with SqliteStore(db_path) as store:
                         selected = SqliteUserRepository(store).get_by_id(selected_id)
                     selected_label = (
-                        _user_label(selected) if selected is not None else "selected user"
+                        user_label(selected) if selected is not None else "selected user"
                     )
                     text, markup = _confirmation(
                         action, user_token, f"{action} {selected_label}"
@@ -334,7 +318,7 @@ def _handle_users(
     lines = ["Users:"]
     for user in users:
         lines.append(
-            f"{_user_label(user)} · role={user.role.value} · "
+            f"{user_label(user)} · role={user.role.value} · "
             f"access={user.access_state.value} · "
             f"active bookings={user.active_booking_count}"
         )
@@ -388,7 +372,7 @@ def _handle_revoke(
             logger.warning("Could not deliver a revoked-user access-loss notice")
     reply(
         cmd.chat_id,
-        f"{_user_label(user)} revoked. Their checks stop; data retained. "
+        f"{user_label(user)} revoked. Their checks stop; data retained. "
         f"Access-loss notice {delivery}.",
     )
 
@@ -423,7 +407,7 @@ def _handle_purge(
         if len(rest) < 2 or rest[1] != "confirm":
             reply(
                 cmd.chat_id,
-                f"This permanently deletes {_user_label(user)}, their encrypted "
+                f"This permanently deletes {user_label(user)}, their encrypted "
                 f"Booking.com session, and all bookings/checks/savings. Resend as "
                 f"'/admin purge {user.user_id} confirm' to proceed.",
             )
@@ -439,7 +423,7 @@ def _handle_purge(
             )
             reply(
                 cmd.chat_id,
-                f"Could not purge {_user_label(user)} because their encrypted "
+                f"Could not purge {user_label(user)} because their encrypted "
                 "Booking.com session could not be removed. No database data was "
                 "deleted; try again.",
             )
@@ -455,7 +439,7 @@ def _handle_purge(
             )
             reply(
                 cmd.chat_id,
-                f"Could not purge {_user_label(user)} because encrypted diagnostic "
+                f"Could not purge {user_label(user)} because encrypted diagnostic "
                 "cleanup did not finish. Their database data was retained; try again.",
             )
             return
@@ -468,12 +452,12 @@ def _handle_purge(
             )
             reply(
                 cmd.chat_id,
-                f"Authentication for {_user_label(user)} was revoked, but database "
+                f"Authentication for {user_label(user)} was revoked, but database "
                 "cleanup did not finish. Retry the same confirmed purge; do not "
                 "re-admit the user until it succeeds.",
             )
             return
-    reply(cmd.chat_id, f"{_user_label(user)} and all their data were purged.")
+    reply(cmd.chat_id, f"{user_label(user)} and all their data were purged.")
 
 
 def _handle_invite(
