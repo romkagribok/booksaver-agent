@@ -2,7 +2,7 @@
 id: 001-worker-cannot-be-jammed
 unit: 001-login-worker-liveness
 intent: 047-login-worker-liveness
-status: planned
+status: in-progress
 priority: must
 created: "2026-12-03T00:46:09Z"
 assigned_bolt: 127-login-worker-liveness

@@ -2,7 +2,7 @@
 unit: 001-login-worker-liveness
 intent: 047-login-worker-liveness
 phase: inception
-status: stories-defined
+status: in-progress
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-03T00:46:09Z"
