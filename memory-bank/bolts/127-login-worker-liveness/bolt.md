@@ -1,7 +1,7 @@
 ---
-id: 126-login-worker-liveness
+id: 127-login-worker-liveness
 unit: 001-login-worker-liveness
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 type: simple-construction-bolt
 status: in-progress
 stories:
@@ -10,11 +10,17 @@ stories:
 created: "2026-12-03T00:46:09Z"
 started: "2026-12-03T00:47:40Z"
 completed: null
-current_stage: implement
+current_stage: test
 stages_completed:
   - name: plan
     completed: "2026-12-03T00:47:40Z"
     artifact: implementation-plan.md
+  - name: implement
+    completed: "2026-12-03T01:06:08Z"
+    artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-12-03T01:06:08Z"
+    artifact: test-walkthrough.md
 requires_bolts: []
 enables_bolts: []
 requires_units: []
@@ -26,7 +32,7 @@ complexity:
   testing_scope: 2
 ---
 
-# Bolt: 126-login-worker-liveness
+# Bolt: 127-login-worker-liveness
 
 ## Overview
 
@@ -41,8 +47,8 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stories Included
 
-- [ ] US-296: A half-sent request cannot jam the login worker (001-worker-cannot-be-jammed; Must)
-- [ ] US-297: The owner is told when the login worker did not recycle (002-owner-told-when-worker-stuck; Must)
+- [ ] US-297: A half-sent request cannot jam the login worker (001-worker-cannot-be-jammed; Must)
+- [ ] US-298: The owner is told when the login worker did not recycle (002-owner-told-when-worker-stuck; Must)
 
 ## Bolt Type
 
@@ -52,8 +58,8 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 ## Stages
 
 - [x] **1. Plan**: Complete → implementation-plan.md
-- [ ] **2. Implement**: In progress → implementation-walkthrough.md
-- [ ] **3. Test**: Pending → test-walkthrough.md
+- [x] **2. Implement**: Complete → implementation-walkthrough.md
+- [x] **3. Test**: Complete → test-walkthrough.md
 
 ## Expected Outputs
 

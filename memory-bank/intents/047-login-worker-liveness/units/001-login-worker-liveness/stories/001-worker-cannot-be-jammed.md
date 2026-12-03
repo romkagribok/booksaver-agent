@@ -1,15 +1,15 @@
 ---
 id: 001-worker-cannot-be-jammed
 unit: 001-login-worker-liveness
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 status: planned
 priority: must
 created: "2026-12-03T00:46:09Z"
-assigned_bolt: 126-login-worker-liveness
+assigned_bolt: 127-login-worker-liveness
 implemented: false
 ---
 
-# Story: US-296 A half-sent request cannot jam the login worker
+# Story: US-297 A half-sent request cannot jam the login worker
 
 ## User Story
 
@@ -36,4 +36,4 @@ implemented: false
 - None
 
 ### Enables
-- US-297
+- US-298

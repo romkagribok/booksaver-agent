@@ -1043,7 +1043,7 @@ A paste from a phone arrives whole in Booking.com's code boxes, and a dropped pa
 |-------|-------|-----|--------|------|
 | `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Planned | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |
 
-## 046-login-worker-liveness
+## 047-login-worker-liveness
 
 The login worker cannot be jammed, and the owner is told when it did not recycle (follow-up to 043, issue #6).
 
@@ -1051,5 +1051,5 @@ The login worker cannot be jammed, and the owner is told when it did not recycle
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-296` | A half-sent request cannot jam the login worker | Login isolation | Planned | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
-| `US-297` | The owner is told when the login worker did not recycle | Login isolation | Planned | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |
+| `US-297` | A half-sent request cannot jam the login worker | Login isolation | Planned | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
+| `US-298` | The owner is told when the login worker did not recycle | Login isolation | Planned | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |

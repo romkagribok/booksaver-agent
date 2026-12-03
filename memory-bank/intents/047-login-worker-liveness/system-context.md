@@ -1,5 +1,5 @@
 ---
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 phase: inception
 status: draft
 created: "2026-12-03T00:46:09Z"

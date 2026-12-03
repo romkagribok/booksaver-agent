@@ -1,15 +1,15 @@
 ---
 id: 002-owner-told-when-worker-stuck
 unit: 001-login-worker-liveness
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 status: planned
 priority: must
 created: "2026-12-03T00:46:09Z"
-assigned_bolt: 126-login-worker-liveness
+assigned_bolt: 127-login-worker-liveness
 implemented: false
 ---
 
-# Story: US-297 The owner is told when the login worker did not recycle
+# Story: US-298 The owner is told when the login worker did not recycle
 
 ## User Story
 
@@ -34,7 +34,7 @@ implemented: false
 ## Dependencies
 
 ### Requires
-- US-296
+- US-297
 
 ### Enables
 - None

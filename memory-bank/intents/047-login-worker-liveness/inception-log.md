@@ -1,5 +1,5 @@
 ---
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 created: "2026-12-03T00:46:09Z"
 completed: "2026-12-03T00:46:09Z"
 status: complete
@@ -22,7 +22,7 @@ it did not recycle after an attempt. Follow-up to intent 043 (issue #6).
 | System Context | ✅ | system-context.md |
 | Units | ✅ | units.md, units/001-login-worker-liveness/unit-brief.md |
 | Stories | ✅ | units/001-login-worker-liveness/stories/*.md |
-| Bolt Plan | ✅ | memory-bank/bolts/126-login-worker-liveness |
+| Bolt Plan | ✅ | memory-bank/bolts/127-login-worker-liveness |
 
 ## Summary
 
@@ -40,7 +40,7 @@ it did not recycle after an attempt. Follow-up to intent 043 (issue #6).
 | 2026-12-03 | Add the read timeout and the stuck-worker alert; leave the separate Chromium user for a follow-up issue | The owner chose items 1 and 3 of the side-chat analysis | Owner: "let's do 1. and 3.", then "do it now, main chat is finished and close the issue oin github afterwards" |
 | 2026-12-03 | All inception checkpoints skipped | Standing waiver (CLAUDE.local.md point 4); the owner's go-ahead covers this work through deploy | Owner standing waiver |
 | 2026-12-03 | Alert after 90 s, at most one per 30 min, from a background thread | The worker restarts in seconds; a background check cannot delay the user | Engineering |
-| 2026-12-03 | Close issue #6 after the release, with remaining hardening in a new issue | Issue #6's acceptance criteria are met by intents 043 and 046; the rest was "Investigate" | Owner: "close the issue oin github afterwards" |
+| 2026-12-03 | Close issue #6 after the release, with remaining hardening in a new issue | Issue #6's acceptance criteria are met by intents 043 and 047; the rest was "Investigate" | Owner: "close the issue oin github afterwards" |
 
 ## Ready for Construction
 

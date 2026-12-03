@@ -1,5 +1,5 @@
 ---
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 phase: inception
 status: units-decomposed
 created: "2026-12-03T00:46:09Z"
@@ -15,7 +15,7 @@ updated: "2026-12-03T00:46:09Z"
 **Description**: The worker's request timeout and boot identifier, and the daemon's recycle check
 with the owner alert (FR-1 to FR-4).
 
-**Stories**: US-296, US-297. **Bolt**: `126-login-worker-liveness`.
+**Stories**: US-297, US-298. **Bolt**: `127-login-worker-liveness`.
 
 **Estimated Complexity**: S
 
@@ -23,7 +23,7 @@ with the owner alert (FR-1 to FR-4).
 
 | FR | Requirement | Unit | Story |
 |----|-------------|------|-------|
-| FR-1 | Control requests time out | 001-login-worker-liveness | US-296 |
-| FR-2 | The worker reports which boot it is | 001-login-worker-liveness | US-296 |
-| FR-3 | The daemon checks the worker recycled and alerts the owner | 001-login-worker-liveness | US-297 |
-| FR-4 | Records and the issue | 001-login-worker-liveness | US-296, US-297 (bolt outputs) |
+| FR-1 | Control requests time out | 001-login-worker-liveness | US-297 |
+| FR-2 | The worker reports which boot it is | 001-login-worker-liveness | US-297 |
+| FR-3 | The daemon checks the worker recycled and alerts the owner | 001-login-worker-liveness | US-298 |
+| FR-4 | Records and the issue | 001-login-worker-liveness | US-297, US-298 (bolt outputs) |

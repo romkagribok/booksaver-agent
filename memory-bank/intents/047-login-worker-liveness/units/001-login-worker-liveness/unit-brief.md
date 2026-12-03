@@ -1,6 +1,6 @@
 ---
 unit: 001-login-worker-liveness
-intent: 046-login-worker-liveness
+intent: 047-login-worker-liveness
 phase: inception
 status: stories-defined
 unit_type: backend
@@ -42,8 +42,8 @@ worker that did not recycle after an attempt.
 
 | Story | Title | Priority | Bolt |
 |-------|-------|----------|------|
-| US-296 | A half-sent request cannot jam the login worker | Must | 126-login-worker-liveness |
-| US-297 | The owner is told when the login worker did not recycle | Must | 126-login-worker-liveness |
+| US-297 | A half-sent request cannot jam the login worker | Must | 127-login-worker-liveness |
+| US-298 | The owner is told when the login worker did not recycle | Must | 127-login-worker-liveness |
 
 ## Story Summary
 

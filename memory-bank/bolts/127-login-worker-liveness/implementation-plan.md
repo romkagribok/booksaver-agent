@@ -1,6 +1,6 @@
 ---
 stage: plan
-bolt: 126-login-worker-liveness
+bolt: 127-login-worker-liveness
 created: "2026-12-03T00:47:40Z"
 ---
 
@@ -9,7 +9,7 @@ created: "2026-12-03T00:47:40Z"
 ### Objective
 
 A stalled control request cannot block the login worker, and a worker that did not recycle after
-an attempt produces one Telegram message to the owner (US-296, US-297).
+an attempt produces one Telegram message to the owner (US-297, US-298).
 
 ### Deliverables
 
@@ -40,6 +40,6 @@ after the result is already decided, so it cannot delay users.
 
 ### Acceptance Criteria
 
-- [ ] The US-296 and US-297 criteria covered by tests pass; `ruff`, `mypy` and the full suite are clean.
+- [ ] The US-297 and US-298 criteria covered by tests pass; `ruff`, `mypy` and the full suite are clean.
 - [ ] The home-server probe shows the worker answering while a stalled connection is open, and the
   callback firing for a paused worker.
