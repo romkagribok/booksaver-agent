@@ -1061,5 +1061,5 @@ The login worker cannot be jammed, and the owner is told when it did not recycle
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-297` | A half-sent request cannot jam the login worker | Login isolation | Planned | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
-| `US-298` | The owner is told when the login worker did not recycle | Login isolation | Planned | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |
+| `US-297` | A half-sent request cannot jam the login worker | Login isolation | Complete | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
+| `US-298` | The owner is told when the login worker did not recycle | Login isolation | Complete | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |

@@ -2,11 +2,11 @@
 id: 001-worker-cannot-be-jammed
 unit: 001-login-worker-liveness
 intent: 047-login-worker-liveness
-status: in-progress
+status: complete
 priority: must
 created: "2026-12-03T00:46:09Z"
 assigned_bolt: 127-login-worker-liveness
-implemented: false
+implemented: true
 ---
 
 # Story: US-297 A half-sent request cannot jam the login worker
@@ -19,10 +19,10 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** a connection that sends half a request and stops, **When** another request arrives, **Then** the worker answers it within 10 seconds.
-- [ ] **Given** a worker process, **When** `GET /health` is asked, **Then** it answers with the boot identifier chosen at start and whether it holds an attempt, and nothing else.
-- [ ] **Given** two worker processes, **When** each is asked, **Then** their identifiers differ.
-- [ ] **Given** the real container on the home server, **When** a stalled connection is held open from inside, **Then** `/health` still answers.
+- [x] **Given** a connection that sends half a request and stops, **When** another request arrives, **Then** the worker answers it within 10 seconds.
+- [x] **Given** a worker process, **When** `GET /health` is asked, **Then** it answers with the boot identifier chosen at start and whether it holds an attempt, and nothing else.
+- [x] **Given** two worker processes, **When** each is asked, **Then** their identifiers differ.
+- [x] **Given** the real container on the home server, **When** a stalled connection is held open from inside, **Then** `/health` still answers.
 
 ## Technical Notes
 
