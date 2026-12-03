@@ -1063,3 +1063,22 @@ The login worker cannot be jammed, and the owner is told when it did not recycle
 |-------|-------|-----|--------|------|
 | `US-297` | A half-sent request cannot jam the login worker | Login isolation | Complete | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
 | `US-298` | The owner is told when the login worker did not recycle | Login isolation | Complete | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |
+
+## 048-maintenance-closeout
+
+Close out loose ends before maintenance mode (records, stranded evidence, docs, retired Jev comparison, hygiene).
+
+### 001-records-closeout
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-299` | Every shipped piece of work is closed in the records | Maintenance | Planned | `001-records-closeout/stories/001-shipped-work-closed.md` |
+| `US-300` | Release evidence left outside main is merged | Maintenance | Planned | `001-records-closeout/stories/002-stranded-evidence-merged.md` |
+| `US-301` | The README and deployment docs describe what runs today | Maintenance | Planned | `001-records-closeout/stories/003-docs-match-today.md` |
+
+### 002-retire-jev-comparison
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-302` | The retired Jev comparison is removed from code, config and database | Maintenance | Planned | `002-retire-jev-comparison/stories/001-comparison-removed.md` |
+| `US-303` | The repository is tidy and watched for vulnerable dependencies | Maintenance | Planned | `002-retire-jev-comparison/stories/002-repository-hygiene.md` |
