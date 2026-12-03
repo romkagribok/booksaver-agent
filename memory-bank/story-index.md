@@ -1042,3 +1042,13 @@ A paste from a phone arrives whole in Booking.com's code boxes, and a dropped pa
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
 | `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Planned | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |
+
+## 046-owner-stall-alerts
+
+The owner gets a content-free Telegram line when another user's monitoring stalls or recovers.
+
+### 001-owner-stall-alerts
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-296` | The owner hears when another user's monitoring stalls or recovers | Owner alerts | Planned | `001-owner-stall-alerts/stories/001-owner-hears-of-stalls.md` |

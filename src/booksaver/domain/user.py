@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
+from typing import Protocol
 
 
 class UserRole(Enum):
@@ -61,3 +62,19 @@ class InviteCode:
 
     def is_expired(self, now: datetime) -> bool:
         return self.expires_at is not None and now > self.expires_at
+
+
+class _UserLabelFields(Protocol):
+    @property
+    def user_id(self) -> int: ...
+
+    @property
+    def telegram_username(self) -> str | None: ...
+
+
+def user_label(user: _UserLabelFields) -> str:
+    """Human-safe admin label; Telegram numeric identities are never exposed."""
+    username = user.telegram_username
+    if username:
+        return f"@{username.lstrip('@')}"
+    return f"User #{user.user_id} (no @username)"

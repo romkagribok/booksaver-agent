@@ -66,7 +66,10 @@ from booksaver.domain.inventory_executor import (
 from booksaver.domain.model_policy import BrowserJobKind, UsdAmount
 from booksaver.domain.models import Booking, Config
 from booksaver.domain.monitoring_stall import (
+    StallReason,
     is_monitored,
+    owner_recovery_message,
+    owner_stall_message,
     recovery_message,
     stall_message,
     stall_reason,
@@ -86,7 +89,7 @@ from booksaver.domain.session_maintenance import (
     SessionVerificationResult,
     as_utc,
 )
-from booksaver.domain.user import User
+from booksaver.domain.user import User, user_label
 from booksaver.domain.user_session import (
     SessionUnavailableReason,
     UserSessionHealth,
@@ -1684,6 +1687,27 @@ class CheckCoordinator:
                 ]
                 for key in notices.keys() - {r.reservation_key for r in reservations}:
                     stalls.delete(user_id, key)
+                owner_chat_id = self._config.telegram_bot_settings.owner_chat_id
+                owner_notifier = (
+                    TelegramNotifier(bot_token=token, chat_id=str(owner_chat_id))
+                    if user is not None and not user.is_owner and owner_chat_id is not None
+                    else None
+                )
+
+                def tell_owner(reason: StallReason | None) -> None:
+                    # shortcut: a failed owner line is not retried; add a durable record if
+                    # the owner misses lines in practice.
+                    if owner_notifier is None or user is None:
+                        return
+                    label = user_label(user)
+                    try:
+                        owner_notifier.send(*(
+                            owner_stall_message(label, reason) if reason is not None
+                            else owner_recovery_message(label)
+                        ))
+                    except Exception:
+                        logger.warning("Could not tell the owner about user %s's stall", user_id)
+
                 for reservation in reservations:
                     reason = stall_reason(reservation, now)
                     notified_at = notices.get(reservation.reservation_key)
@@ -1696,10 +1720,12 @@ class CheckCoordinator:
                         notifier.send(*recovery_message(reservation))
                         stalls.delete(user_id, reservation.reservation_key)
                         notified_at = None
+                        tell_owner(None)
                     # Recorded only after delivery, so a failed send retries on the next run.
                     if reason is not None and notified_at is None:
                         notifier.send(*stall_message(reservation, reason))
                         stalls.record(user_id, reservation.reservation_key, reason, now)
+                        tell_owner(reason)
         except Exception:
             logger.warning("Could not report monitoring stalls for user %s", user_id, exc_info=True)
 
