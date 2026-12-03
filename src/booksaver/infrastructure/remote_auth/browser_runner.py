@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -180,11 +181,13 @@ class SystemRemoteBrowserRunner:
         *,
         server_verifier_factory: ServerVerifierFactory | None = None,
         source_user_resolver: SourceUserResolver | None = None,
+        on_worker_stuck: Callable[[], None] | None = None,
     ) -> None:
         self._settings = settings
         self._mobile_settings = mobile_settings
         self._server_verifier_factory = server_verifier_factory or self._default_verifier
         self._source_user_resolver = source_user_resolver
+        self._on_worker_stuck = on_worker_stuck
 
     @staticmethod
     def _default_verifier(
@@ -240,6 +243,7 @@ class SystemRemoteBrowserRunner:
         verifier_browser: Any = None
         context: Any = None
         worker: LoginWorkerClient | None = None
+        worker_before: dict[str, Any] | None = None
         try:
             if work.cancel_event.is_set() or daemon_stop_event.is_set():
                 return _RemoteBrowserExecution(RemoteBrowserResult(RemoteAuthStatus.CANCELLED))
@@ -250,6 +254,7 @@ class SystemRemoteBrowserRunner:
             with tempfile.TemporaryDirectory(prefix="booksaver-auth-") as temp_raw:
                 if self._settings.browser_worker_url is not None:
                     worker = LoginWorkerClient(self._settings.browser_worker_url)
+                    worker_before = worker.health()
                     worker.start(work)
                     playwright = sync_playwright().start()
                     # The login browser runs in the secret-less worker container; the
@@ -414,6 +419,23 @@ class SystemRemoteBrowserRunner:
             self._terminate(processes)
             if worker is not None:
                 worker.end()
+                if self._on_worker_stuck is not None:
+                    # Off the result path: the user's outcome is never delayed (ADR-071).
+                    threading.Thread(
+                        target=self._check_worker_recycled,
+                        args=(worker, worker_before),
+                        daemon=True,
+                    ).start()
+
+    def _check_worker_recycled(
+        self, worker: LoginWorkerClient, before: dict[str, Any] | None
+    ) -> None:
+        try:
+            recycled = worker.confirm_recycled(before)
+        except Exception:
+            recycled = False
+        if not recycled and self._on_worker_stuck is not None:
+            self._on_worker_stuck()
 
     @staticmethod
     def _verified_execution(

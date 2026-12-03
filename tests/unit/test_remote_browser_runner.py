@@ -487,6 +487,35 @@ def test_remote_auth_runtime_assembles_without_model_capabilities(
     assert isinstance(runtime, RemoteAuthRuntime)
 
 
+def test_worker_stuck_alert_messages_owner_at_most_every_half_hour() -> None:
+    from booksaver.infrastructure.remote_auth.runtime import (
+        WORKER_STUCK_MESSAGE,
+        worker_stuck_alert,
+    )
+
+    sent: list[str] = []
+    now = [1000.0]
+    alert = worker_stuck_alert(sent.append, clock=lambda: now[0])
+
+    alert()
+    now[0] += 1799
+    alert()
+    assert sent == [WORKER_STUCK_MESSAGE]
+    assert "docker compose restart booksaver-login" in WORKER_STUCK_MESSAGE
+    now[0] += 1
+    alert()
+    assert len(sent) == 2
+
+
+def test_worker_stuck_alert_survives_a_telegram_failure() -> None:
+    from booksaver.infrastructure.remote_auth.runtime import worker_stuck_alert
+
+    def fail(_text: str) -> None:
+        raise OSError("telegram down")
+
+    worker_stuck_alert(fail)()  # logged, not raised
+
+
 class _RunnerProcess:
     def __init__(self) -> None:
         self.terminated = False
@@ -876,6 +905,7 @@ def test_runner_does_not_start_tools_for_stopped_attempt(
 
 class _FakeWorker:
     instances: list[_FakeWorker] = []
+    recycled = True
 
     def __init__(self, base_url: str, fail_start: bool = False) -> None:
         self.base_url = base_url
@@ -895,9 +925,20 @@ class _FakeWorker:
     def end(self) -> None:
         self.ended = True
 
+    def health(self) -> dict[str, Any]:
+        return {"boot": "before", "busy": False}
+
+    def confirm_recycled(self, before: dict[str, Any] | None) -> bool:
+        self.checked_against = before
+        return _FakeWorker.recycled
+
 
 def _remote_runner(
-    monkeypatch: Any, cookie_states: list[str], *, fail_start: bool = False
+    monkeypatch: Any,
+    cookie_states: list[str],
+    *,
+    fail_start: bool = False,
+    on_worker_stuck: Any = None,
 ) -> tuple[SystemRemoteBrowserRunner, _RunnerPlaywright, _RunnerContext, list[Any]]:
     from playwright import sync_api
 
@@ -931,6 +972,7 @@ def _remote_runner(
         RemoteAuthSettings(browser_worker_url="http://booksaver-login:7000"),
         MobileWebSettings(),
         server_verifier_factory=make_verifier,  # type: ignore[arg-type]
+        on_worker_stuck=on_worker_stuck,
     )
     return runner, playwright, context, verifier_inputs
 
@@ -1026,3 +1068,22 @@ def test_remote_runner_saves_nothing_while_local_probe_reads_signed_out(
     assert result.status is RemoteAuthStatus.CANCELLED
     assert result.cookies_json is None
     assert finalizing == []
+
+
+@pytest.mark.parametrize("recycled", [True, False])
+def test_remote_runner_reports_a_worker_that_did_not_recycle(
+    monkeypatch: Any, recycled: bool
+) -> None:
+    stuck = threading.Event()
+    runner, playwright, _context, _inputs = _remote_runner(
+        monkeypatch, ["anonymous"], on_worker_stuck=stuck.set
+    )
+    monkeypatch.setattr(_FakeWorker, "recycled", recycled)
+    playwright.chromium.browser.connected = False
+
+    result = runner.run(_remote_work(), _NoWaitEvent(), lambda: None, lambda: True)
+
+    # The result is decided before the background check runs.
+    assert result.failure is RemoteAuthFailure.BROWSER_FAILED
+    assert stuck.wait(timeout=5) is not recycled
+    assert _FakeWorker.instances[0].checked_against == {"boot": "before", "busy": False}

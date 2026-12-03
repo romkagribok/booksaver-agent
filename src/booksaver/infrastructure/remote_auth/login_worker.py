@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import signal
 import socket
 import socketserver
@@ -41,6 +42,8 @@ DISPLAY = ":99"
 MAX_ATTEMPT_SECONDS = int(ATTEMPT_LIFETIME_CEILING.total_seconds()) + 60
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{16,128}")
 _MAX_BODY_BYTES = 1024
+# A stalled control request is dropped after this long, so it cannot jam the loop (ADR-071).
+CONTROL_REQUEST_TIMEOUT = 5
 
 
 class LoginWorkerError(RuntimeError):
@@ -84,6 +87,12 @@ class _Worker:
         self.processes: list[subprocess.Popen[bytes]] = []
         self.deadline: float | None = None
         self.done = False
+        # Lets the daemon tell a restarted worker from one that never exited (ADR-071).
+        self.boot = secrets.token_hex(8)
+
+    @property
+    def busy(self) -> bool:
+        return self.deadline is not None and not self.done
 
     def start(self, data: Any) -> None:
         from booksaver.domain.remote_auth import LoginDevice
@@ -152,6 +161,8 @@ def _wait_for_port(port: int, timeout: float) -> None:
 
 def _handler(worker: _Worker) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        timeout = CONTROL_REQUEST_TIMEOUT
+
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return  # request lines are not logged
 
@@ -159,6 +170,17 @@ def _handler(worker: _Worker) -> type[BaseHTTPRequestHandler]:
             self.send_response(status)
             self.send_header("Content-Length", "0")
             self.end_headers()
+
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path != "/health":
+                self._reply(404)
+                return
+            body = json.dumps({"boot": worker.boot, "busy": worker.busy}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
         def do_POST(self) -> None:  # noqa: N802
             if self.path == "/end":
@@ -240,6 +262,30 @@ class LoginWorkerClient:
             self._post("/end", b"")
         except Exception as exc:
             logger.info("Login worker end ended with %s", type(exc).__name__)
+
+    def health(self) -> dict[str, Any] | None:
+        """The worker's boot identifier and busy flag, or None when it does not answer."""
+        try:
+            url = self._base_url + "/health"
+            with urllib.request.urlopen(url, timeout=CONTROL_REQUEST_TIMEOUT) as response:  # noqa: S310
+                data = json.loads(response.read(1024))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def confirm_recycled(
+        self, before: dict[str, Any] | None, timeout: float = 90, interval: float = 2
+    ) -> bool:
+        """Wait for the worker to answer idle from a new process; False if it never does."""
+        old_boot = before.get("boot") if before else None
+        end = time.monotonic() + timeout
+        while True:
+            now = self.health()
+            if now is not None and now.get("busy") is False and now.get("boot") != old_boot:
+                return True
+            if time.monotonic() >= end:
+                return False
+            time.sleep(interval)
 
     def _post(self, path: str, body: bytes) -> int:
         request = urllib.request.Request(

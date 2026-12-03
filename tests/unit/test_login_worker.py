@@ -219,3 +219,59 @@ def test_worker_url_must_be_a_plain_http_origin() -> None:
     for bad in ("https://x:7000", "http://user:pw@x:7000", "http://x:7000/path", "booksaver-login"):
         with pytest.raises(ValueError):
             RemoteAuthSettings(browser_worker_url=bad)
+
+
+def _get_health(url: str) -> dict[str, Any]:
+    import urllib.request
+
+    with urllib.request.urlopen(url + "/health", timeout=5) as response:
+        return dict(json.loads(response.read()))
+
+
+def test_worker_drops_a_stalled_request_and_keeps_serving(monkeypatch: Any, tmp_path: Path) -> None:
+    assert login_worker._handler(login_worker._Worker(tmp_path)).timeout == 5
+    monkeypatch.setattr(login_worker, "CONTROL_REQUEST_TIMEOUT", 0.5)
+    worker, url, _thread = _serve_worker(monkeypatch, tmp_path)
+    host, port = url.removeprefix("http://").split(":")
+
+    with socket.create_connection((host, int(port))) as stalled:
+        stalled.sendall(b"POST /end HTTP/1.1\r\nContent-")  # half a request, then nothing
+        began = time.monotonic()
+        assert _get_health(url)["busy"] is False
+        assert time.monotonic() - began < 10
+    assert not worker.done  # the stalled /end never took effect
+    assert _post(url + "/end", None) == 204
+
+
+def test_worker_health_reports_boot_and_busy_only(monkeypatch: Any, tmp_path: Path) -> None:
+    worker, url, _thread = _serve_worker(monkeypatch, tmp_path)
+
+    first = _get_health(url)
+    assert first == {"boot": worker.boot, "busy": False}
+    assert _post(url + "/attempt", GOOD) == 204
+    assert _get_health(url) == {"boot": worker.boot, "busy": True}
+    assert login_worker._Worker(tmp_path).boot != worker.boot
+    assert _post(url + "/end", None) == 204
+
+
+@pytest.mark.parametrize(
+    ("answers", "expected"),
+    [
+        ([None, {"boot": "new", "busy": False}], True),
+        ([None, None, None], False),
+        ([{"boot": "old", "busy": False}] * 3, False),
+        ([{"boot": "new", "busy": True}] * 3, False),
+    ],
+)
+def test_client_confirms_the_worker_restarted(
+    monkeypatch: Any, answers: list[dict[str, Any] | None], expected: bool
+) -> None:
+    client = LoginWorkerClient("http://127.0.0.1:9")
+    replies = iter(answers + [answers[-1]] * 10)
+    monkeypatch.setattr(client, "health", lambda: next(replies))
+
+    assert client.confirm_recycled({"boot": "old"}, timeout=0.05, interval=0.02) is expected
+
+
+def test_client_health_is_none_when_the_worker_does_not_answer() -> None:
+    assert LoginWorkerClient("http://127.0.0.1:9").health() is None
