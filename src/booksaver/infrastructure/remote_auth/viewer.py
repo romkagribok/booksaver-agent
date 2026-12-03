@@ -145,9 +145,12 @@ let fullscreenSupported=false;
 let inputGeneration=0;
 let pasteAttempt=null;
 const maxPasteCodepoints=1024;
-const pasteKeyIntervalMs=50;
+// Booking.com's code boxes move focus asynchronously; a 50 ms gap dropped characters once that
+// took over about 45 ms (home-server probe, intent 045).
+const pasteKeyIntervalMs=150;
 const hostClipboardTimeoutMs=800;
 let pasteValueLength=0;
+let pasteInterrupted=false;
 
 function updateFullscreen(){
  const active=Boolean(tg&&tg.isFullscreen);
@@ -256,7 +259,7 @@ function teardownInput(){
 }
 function invalidatePaste(){
  inputGeneration++;
- if(pasteAttempt)pasteAttempt.characters=[];
+ if(pasteAttempt){pasteAttempt.characters=[];pasteInterrupted=true;}
  pasteAttempt=null;
  pasteValue.value='';
  pasteValueLength=0;
@@ -265,6 +268,12 @@ function invalidatePaste(){
 function pasteReady(){
  return rfb&&viewerAuthorized&&!terminalState&&!closeRequested&&!viewerError&&
   !keyboardButton.disabled;
+}
+function pasteUnavailable(){
+ // A paste while reconnecting cannot be kept for later; say so instead of dropping it silently.
+ if(viewerAuthorized&&!terminalState&&!closeRequested&&!reconnectExhausted&&!pasteAttempt)
+  setStatus('Reconnecting to the remote browser. Nothing was pasted; '+
+   'paste again once it says Connected.');
 }
 function ownsPaste(attempt){
  return pasteReady()&&pasteAttempt===attempt&&rfb===attempt.connection&&
@@ -313,6 +322,7 @@ function showPasteFallback(){
 function insertFromPanel(text){
  const attempt=beginPaste();
  if(attempt)insertPaste(attempt,text);
+ else pasteUnavailable();
 }
 function insertPaste(attempt,text){
  if(!ownsPaste(attempt))return;
@@ -370,7 +380,7 @@ function readHostClipboard(){
 async function readPaste(event){
  if(!event.isTrusted)return;
  const attempt=beginPaste();
- if(!attempt)return;
+ if(!attempt){pasteUnavailable();return;}
  let text=null;
  try{
   if(navigator.clipboard&&typeof navigator.clipboard.readText==='function')
@@ -409,7 +419,8 @@ window.addEventListener('paste',event=>{
  if(!event.isTrusted||(!remoteInputTarget(event.target)&&event.target!==pasteValue))return;
  event.preventDefault();
  event.stopImmediatePropagation();
- if(!pasteReady()||pasteAttempt)return;
+ if(pasteAttempt)return;
+ if(!pasteReady()){pasteUnavailable();return;}
  let text=event.clipboardData&&event.clipboardData.getData('text/plain');
  if(event.target===pasteValue){
   pasteValue.value='';
@@ -497,7 +508,10 @@ async function connectViewer(state){
   if(rfb!==current||terminalState)return;
   viewerError=false;
   connectedAt=Date.now();
-  setStatus('Connected. Sign in with your Booking.com email and password.');
+  setStatus(pasteInterrupted?
+   'Connected. A paste was cut off by the reconnect; check the field and paste again.':
+   'Connected. Sign in with your Booking.com email and password.');
+  pasteInterrupted=false;
   setControlsEnabled(true);
   touchKeyboard=new modules.Keyboard(captureNode);
   touchKeyboard.onkeyevent=(keysym,code,down)=>{

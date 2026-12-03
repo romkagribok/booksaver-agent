@@ -180,6 +180,30 @@ def test_bootstrap_exposes_safe_touch_keyboard_and_viewport_controls(tmp_path: P
     assert "<textarea" not in body.lower()
 
 
+def test_bootstrap_paces_paste_for_code_boxes_and_never_drops_it_silently(
+    tmp_path: Path,
+) -> None:
+    app, _manager, _verifier = _app(tmp_path)
+    body = app.handle("GET", "/connect/launch-secret", {}).body.decode()
+
+    # US-295: code boxes that move focus within 150 ms receive every character.
+    assert "const pasteKeyIntervalMs=150;" in body
+    assert "setTimeout(sendChunk,pasteKeyIntervalMs)" in body
+    # Every paste path that cannot insert while reconnecting says so.
+    assert "else pasteUnavailable();" in body
+    assert "if(!attempt){pasteUnavailable();return;}" in body
+    assert "if(!pasteReady()){pasteUnavailable();return;}" in body
+    assert (
+        "if(viewerAuthorized&&!terminalState&&!closeRequested&&!reconnectExhausted&&!pasteAttempt)"
+        in body
+    )
+    assert "Nothing was pasted; " in body
+    # A paste cut off by a disconnect is reported on reconnect.
+    assert "if(pasteAttempt){pasteAttempt.characters=[];pasteInterrupted=true;}" in body
+    assert "A paste was cut off by the reconnect; check the field and paste again." in body
+    assert "pasteInterrupted=false;" in body
+
+
 def test_bootstrap_detaches_on_pagehide_and_resumes_on_return(tmp_path: Path) -> None:
     app, _manager, _verifier = _app(tmp_path)
     body = app.handle("GET", "/connect/launch-secret", {}).body.decode()
