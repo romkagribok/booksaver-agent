@@ -1,4 +1,4 @@
-"""Jev price-method settings, usage, and cost contracts (intent 026)."""
+"""Jev price-method settings, usage, and cost contracts."""
 
 from __future__ import annotations
 
@@ -25,24 +25,10 @@ class CostCertainty(Enum):
     UNKNOWN = "unknown"
 
 
-class ComparisonParticipants(Enum):
-    OWNER = "owner"
-    ALL = "all"
-
-    @classmethod
-    def parse(cls, raw: object) -> ComparisonParticipants:
-        try:
-            return cls(str(raw).strip().lower())
-        except ValueError as exc:
-            raise ValueError("jev_comparison.participants must be one of: owner, all") from exc
-
-
 @dataclass(frozen=True, slots=True)
 class JevComparisonSettings:
-    """Explicit, capped activation of the paired Jev experiment.  Disabled by default."""
+    """Caps that bound every Jev price check (section name kept for existing configs)."""
 
-    enabled: bool = False
-    participants: ComparisonParticipants = ComparisonParticipants.OWNER
     model: str = JEV_MODEL
     max_calls_per_arm: int = 100
     arm_timeout_seconds: int = 150
@@ -64,9 +50,6 @@ class JevComparisonSettings:
             raise ValueError(
                 "jev_comparison.max_daily_cost_usd must be greater than zero and at most 1.00"
             )
-
-    def admits(self, *, is_owner: bool) -> bool:
-        return self.enabled and (is_owner or self.participants is ComparisonParticipants.ALL)
 
 
 @dataclass(frozen=True, slots=True)

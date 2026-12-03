@@ -41,6 +41,7 @@ status: complete
 | 2026-12-03 | No CI; Dependabot alerts and security updates only | Owner questioned CI; version-update PRs without CI would be untested | Owner: "why would we need github ci? dependabot is good" |
 | 2026-12-03 | Keep `scripts/price_check_probe.py` | The home-server runbook uses it; the review had listed it as obsolete | Engineering |
 | 2026-12-03 | Drop the performance-audit worktrees unmerged | Patch no longer applies; half targets retired code | Owner: "everything else sounds good" |
+| 2026-12-03 | Keep the `[jev_comparison]` section and its caps; remove only what the paired experiment used | Construction found its caps bound every live Jev check (the USD 0.25 cap kept on purpose); the review had called the whole section dead. Removing the experiment's parts honours "that is no longer needed" | Engineering, reported to owner |
 | 2026-12-03 | All inception checkpoints skipped | Standing waiver (CLAUDE.local.md point 4) | Owner standing waiver |
 
 ## Ready for Construction

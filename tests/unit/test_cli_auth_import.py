@@ -31,7 +31,7 @@ def _write_config(tmp_path, *, admit_user: bool = True):
     data_dir.mkdir()
     config_path = tmp_path / "config.toml"
     config_path.write_text(
-        f'[schedule]\ncheck_interval = "6h"\n\n[storage]\ndata_directory = "{data_dir}"\n'
+        f'[storage]\ndata_directory = "{data_dir}"\n'
     )
     if admit_user:
         with SqliteStore(data_dir / "booksaver.db") as store:

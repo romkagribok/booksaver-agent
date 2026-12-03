@@ -2,7 +2,7 @@
 unit: 002-retire-jev-comparison
 intent: 048-maintenance-closeout
 phase: inception
-status: stories-defined
+status: in-progress
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-03T23:41:53Z"

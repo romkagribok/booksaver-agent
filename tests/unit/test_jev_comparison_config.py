@@ -1,4 +1,4 @@
-"""Intent 026: [jev_comparison] parsing, defaults, and daemon activation."""
+"""[jev_comparison] cap parsing and defaults."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import pytest
 
 from booksaver.application.load_config import load_config
 from booksaver.domain.errors import ConfigValidationError
-from booksaver.domain.price_comparison import ComparisonParticipants
 
 
 class DictSource:
@@ -26,23 +25,26 @@ def _load(section: dict[str, Any] | None = None) -> Any:
     return load_config(DictSource(data))
 
 
-def test_paired_mode_is_disabled_by_default() -> None:
-    settings = _load().jev_comparison_settings
-    assert not settings.enabled
-    assert settings.participants is ComparisonParticipants.OWNER
-    assert settings.max_daily_cost_nano_usd == 250_000_000
+def test_defaults() -> None:
+    assert _load().jev_comparison_settings.max_daily_cost_nano_usd == 250_000_000
+
+
+def test_legacy_enabled_and_participants_keys_are_ignored() -> None:
+    settings = _load(
+        {"enabled": False, "participants": "all", "max_daily_cost_usd": "0.10"}
+    ).jev_comparison_settings
+    assert settings.max_daily_cost_nano_usd == 100_000_000
+    assert settings.max_calls_per_arm == 100
 
 
 def test_explicit_caps_parse() -> None:
     settings = _load(
         {
-            "participants": "all",
             "max_daily_cost_usd": "0.10",
             "max_calls_per_arm": 60,
             "arm_timeout_seconds": 120,
         }
     ).jev_comparison_settings
-    assert settings.participants is ComparisonParticipants.ALL
     assert settings.max_daily_cost_nano_usd == 100_000_000
     assert (settings.max_calls_per_arm, settings.arm_timeout_seconds) == (60, 120)
 
@@ -51,8 +53,6 @@ def test_explicit_caps_parse() -> None:
     "section",
     [
         {"model": "jev-latest"},
-        {"enabled": "yes"},
-        {"participants": "everyone"},
         {"max_daily_cost_usd": "5.00"},
         {"max_calls_per_arm": 500},
         {"arm_timeout_seconds": 600},
@@ -63,26 +63,17 @@ def test_invalid_settings_fail_closed(section: dict[str, Any]) -> None:
         _load(section)
 
 
-def _load_with(agentic: dict[str, Any], jev: dict[str, Any] | None = None) -> Any:
+def _load_with(agentic: dict[str, Any]) -> Any:
     data: dict[str, Any] = {
         "storage": {"data_directory": "~/.booksaver-test"},
         "agentic_browser": agentic,
     }
-    if jev is not None:
-        data["jev_comparison"] = jev
     return load_config(DictSource(data))
 
 
 def test_jev_can_be_the_configured_price_executor() -> None:
     cfg = _load_with({"price_executor": "jev"})
     assert cfg.agentic_browser_settings.price_executor.value == "jev"
-
-
-def test_jev_cannot_be_compared_with_itself() -> None:
-    with pytest.raises(ConfigValidationError, match="against itself"):
-        _load_with(
-            {"price_executor": "jev"}, {"enabled": True}
-        )
 
 
 def test_jev_price_method_needs_only_the_typesafe_key(monkeypatch: Any) -> None:

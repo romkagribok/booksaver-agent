@@ -1,7 +1,7 @@
 ---
 intent: 048-maintenance-closeout
 phase: inception
-status: units-defined
+status: construction
 created: "2026-12-03T23:41:53Z"
 updated: "2026-12-03T23:41:53Z"
 ---
@@ -63,9 +63,14 @@ be removed. why would we need github ci? dependabot is good. everything else sou
 - **Priority**: Should
 
 ### FR-4: Remove the retired Jev price comparison
-- **Description**: Remove the comparison domain and persistence modules, the `[jev_comparison]`
-  config section, its CLI wiring and tests. A schema migration drops `price_comparisons` and
-  `price_comparison_arms`. A config that still has the section loads (the section is ignored).
+- **Description**: Remove what only the paired experiment used: the `enabled` and
+  `participants` settings and the self-comparison guard, `ComparisonParticipants`,
+  `SqlitePriceComparisonRepository` and the comparison rows it added to the daily spend, the
+  comparison deletes in the store, and their tests. A schema migration drops `price_comparisons`
+  and `price_comparison_arms`. The `[jev_comparison]` section itself stays: its
+  `max_daily_cost_usd`, `max_calls_per_arm` and `arm_timeout_seconds` cap every live Jev
+  price check (the USD 0.25 per user per day cap the owner keeps on purpose). A config that still
+  has `enabled` or `participants` loads; the keys are ignored.
 - **Acceptance Criteria**: Full quality gate passes; a v27 database migrates and no longer has the
   tables; production runs the new image and its health check passes.
 - **Priority**: Must

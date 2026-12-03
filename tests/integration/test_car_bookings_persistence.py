@@ -256,7 +256,7 @@ def test_v26_to_v27_keeps_hotels_and_enforces_the_car_constraints(tmp_path: Path
         conn.execute(insert, ("c-4", "car", "C4", FACTS.to_json()))
         fk_violations = conn.execute("PRAGMA foreign_key_check").fetchall()
 
-    assert version == SCHEMA_VERSION == 27
+    assert version == SCHEMA_VERSION == 28
     assert (kept["confirmation_id"], kept["meal_plan"], kept["occ_adults"], kept["car_facts"]) == (
         "CONF-1", "HB", 2, None,
     )

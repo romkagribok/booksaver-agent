@@ -19,9 +19,9 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the source tree, **When** searched, **Then** no comparison module, setting or CLI wiring remains.
+- [ ] **Given** the source tree, **When** searched, **Then** nothing that only the paired experiment used remains, and the live Jev caps in `[jev_comparison]` still apply.
 - [ ] **Given** a version 27 database with comparison rows, **When** migrated, **Then** the two tables are gone and other tables are unchanged.
-- [ ] **Given** a config that still has `[jev_comparison]`, **When** loaded, **Then** it loads and the section is ignored.
+- [ ] **Given** a config that still sets `enabled` or `participants`, **When** loaded, **Then** it loads and those keys are ignored.
 - [ ] **Given** the new image on the home server, **When** started, **Then** the migration runs, the health check passes and a price check still works.
 
 ## Dependencies
