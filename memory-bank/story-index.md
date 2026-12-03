@@ -1052,3 +1052,14 @@ The owner gets a content-free Telegram line when another user's monitoring stall
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
 | `US-296` | The owner hears when another user's monitoring stalls or recovers | Owner alerts | Planned | `001-owner-stall-alerts/stories/001-owner-hears-of-stalls.md` |
+
+## 047-login-worker-liveness
+
+The login worker cannot be jammed, and the owner is told when it did not recycle (follow-up to 043, issue #6).
+
+### 001-login-worker-liveness
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-297` | A half-sent request cannot jam the login worker | Login isolation | Planned | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
+| `US-298` | The owner is told when the login worker did not recycle | Login isolation | Planned | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |

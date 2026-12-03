@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-12-02T03:15:01Z
-total_decisions: 70
+last_updated: 2026-12-03T01:02:02Z
+total_decisions: 71
 ---
 
 # Decision Index
@@ -17,6 +17,18 @@ Use this to find relevant prior decisions when working on related features.
 ---
 
 ## Decisions
+
+### ADR-071: The login worker drops stalled requests, and a stuck worker alerts the owner
+- **Status**: accepted
+- **Date**: 2026-12-03
+- **Bolt**: 127-login-worker-liveness (login-worker-liveness)
+- **Path**: `bolts/127-login-worker-liveness/adr-071-login-worker-liveness.md`
+- **Summary**: Login worker control requests time out after 5 s; `GET /health` reports a
+  per-process boot identifier and `busy`. After each attempt the daemon waits up to 90 s, in the
+  background, for a new worker process and otherwise messages the owner (one per 30 minutes). A
+  frozen worker is reported, not prevented.
+- **Read when**: Changing the login worker's control loop, `/health`, the remote runner's end of
+  attempt, owner alerts, or the login threat model.
 
 ### ADR-067: Isolated login browser container
 - **Status**: accepted

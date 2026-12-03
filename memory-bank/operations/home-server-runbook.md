@@ -260,6 +260,20 @@ Expected: `[]` mounts, `true`, `[ALL]`, `[no-new-privileges:true]`, limits set, 
 shows `0`. `ls /data` is refused (root-owned empty `tmpfs`). After an attempt ends, `RestartCount` goes up by one.
 `docker logs booksaver-login` shows only the worker's own lines; it never logs tokens.
 
+**Stuck login worker alert (ADR-071).** After each login attempt the daemon waits up to 90 s for
+the worker to come back as a new process. If it does not, the daemon logs `Login worker did not
+recycle after an attempt` and the owner gets a Telegram message (at most one per 30 minutes).
+New logins fail until the worker restarts. Check and restart:
+
+```bash
+ssh homeserver 'docker exec booksaver python -c "import urllib.request; print(urllib.request.urlopen(\"http://booksaver-login:7000/health\", timeout=5).read())"'
+ssh homeserver 'cd /opt/srv/booksaver && docker compose restart booksaver-login'
+```
+
+`/health` answers `{"boot": "<random>", "busy": false}` when the worker is idle. No answer, or
+`busy: true` with no login running, means it is stuck or frozen. Frozen can mean code in the
+login browser stopped it on purpose; save `docker logs booksaver-login` before restarting.
+
 What Booking.com looks like from here (2026-11-30): the account page answers a cookie-less
 request with a plain redirect to sign-in and no bot challenge, where the VPS gets a challenge;
 `cars.booking.com` answers 200, where the VPS gets a CAPTCHA.
