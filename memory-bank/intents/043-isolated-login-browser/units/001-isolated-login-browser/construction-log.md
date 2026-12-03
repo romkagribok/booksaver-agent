@@ -2,7 +2,7 @@
 unit: 001-isolated-login-browser
 intent: 043-isolated-login-browser
 created: "2026-12-02T02:59:56Z"
-last_updated: "2026-12-02T03:22:41Z"
+last_updated: "2026-12-03T00:31:11Z"
 ---
 
 # Construction Log: 001-isolated-login-browser
@@ -26,7 +26,7 @@ last_updated: "2026-12-02T03:22:41Z"
 
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
-| 121-isolated-login-browser | US-283, US-284, US-285 | ⏳ in-progress | 2026-12-02T02:59:56Z |
+| 121-isolated-login-browser | US-283, US-284, US-285 | ✅ complete | 2026-12-03T00:31:11Z |
 
 ## Execution History
 
@@ -38,3 +38,4 @@ last_updated: "2026-12-02T03:22:41Z"
 | 2026-12-02T03:15:01Z | 121-isolated-login-browser | stage-complete | implement → test; checkpoint skipped under the standing waiver. Worker, remote runner, passthrough, setting, Compose service, ADR-067, runbook section. Full suite 2663 passed, 1 skipped; ruff and mypy clean |
 | 2026-12-02T03:18:02Z | 121-isolated-login-browser | stage-complete | test complete; checkpoint skipped under the standing waiver. Production criteria (`docker inspect`, iPhone login, saved session) remain for the operations read-back; the bolt is closed with `bolt-complete.cjs` after it |
 | 2026-12-02T03:22:41Z | 121-isolated-login-browser | review-fix | Codex review of PR #140 (P2): the worker's lifetime was frozen at the initial expiry, but viewer activity slides the attempt's deadline up to `ATTEMPT_LIFETIME_CEILING` (30 min), so an active login would be killed after about 11 minutes. The worker's watchdog is now always the ceiling plus 60 s; the daemon keeps enforcing the live deadline and ends the attempt. Test updated; remote-auth tests pass |
+| 2026-12-03T00:31:11Z | 121-isolated-login-browser | completed | Production read-back recorded in `memory-bank/operations/releases/a7b133f-isolated-login-browser.md` (status live): container isolation, recycle per attempt, owner iPhone login, session verified and saved, scheduled slots as before. The per-process environment check was not repeated during the owner's login (covered by the integration probe). Paste reliability found in the read-back is handled by intent 045. Closed with `bolt-complete.cjs` |
