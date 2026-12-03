@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +29,37 @@ from .browser_runner import SystemRemoteBrowserRunner
 from .gateway import RemoteAuthGatewayRunner, RemoteAuthHttpApp
 from .login_worker import WEBSOCKET_PORT, LoginWorkerClient, StreamPassthrough
 from .telegram_init_data import TelegramInitDataVerifier
+
+logger = logging.getLogger(__name__)
+
+WORKER_STUCK_MESSAGE = (
+    "BookSaver: the login browser container did not restart after a login attempt, so new "
+    "logins may fail. Restart it on the home server: "
+    "cd /opt/srv/booksaver && docker compose restart booksaver-login"
+)
+WORKER_STUCK_ALERT_INTERVAL_SECONDS = 1800
+
+
+def worker_stuck_alert(
+    send: Callable[[str], None], clock: Callable[[], float] = time.monotonic
+) -> Callable[[], None]:
+    """Log every stuck worker and pass at most one message per interval to the owner."""
+    last_sent: list[float] = []
+    lock = threading.Lock()
+
+    def alert() -> None:
+        logger.warning("Login worker did not recycle after an attempt")
+        with lock:
+            now = clock()
+            if last_sent and now - last_sent[0] < WORKER_STUCK_ALERT_INTERVAL_SECONDS:
+                return
+            last_sent[:] = [now]
+        try:
+            send(WORKER_STUCK_MESSAGE)
+        except Exception as exc:
+            logger.warning("Login worker alert ended with %s", type(exc).__name__)
+
+    return alert
 
 
 @dataclass(frozen=True)
@@ -98,12 +131,18 @@ def build_remote_auth_runtime(
                 diagnostics=EncryptedDiagnosticStore(store),
             ).record_safely(draft)
 
+    owner_chat_id = config.telegram_bot_settings.owner_chat_id
+    on_worker_stuck = None
+    if settings.browser_worker_url is not None and owner_chat_id is not None:
+        on_worker_stuck = worker_stuck_alert(lambda text: _notify(owner_chat_id, text))
+
     manager = RemoteAuthenticationManager(
         settings=settings,
         runner=SystemRemoteBrowserRunner(
             settings,
             config.mobile_web_settings,
             source_user_resolver=_source_user_id,
+            on_worker_stuck=on_worker_stuck,
         ),
         daemon_stop_event=stop_event,
         capture_session=_capture,
