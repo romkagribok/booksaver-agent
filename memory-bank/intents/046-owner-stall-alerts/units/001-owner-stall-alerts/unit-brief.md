@@ -2,7 +2,7 @@
 unit: 001-owner-stall-alerts
 intent: 046-owner-stall-alerts
 phase: inception
-status: in-progress
+status: complete
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-03T00:49:24Z"

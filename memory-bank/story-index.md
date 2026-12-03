@@ -1051,4 +1051,4 @@ The owner gets a content-free Telegram line when another user's monitoring stall
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-296` | The owner hears when another user's monitoring stalls or recovers | Owner alerts | Planned | `001-owner-stall-alerts/stories/001-owner-hears-of-stalls.md` |
+| `US-296` | The owner hears when another user's monitoring stalls or recovers | Owner alerts | Complete | `001-owner-stall-alerts/stories/001-owner-hears-of-stalls.md` |

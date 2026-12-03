@@ -1,7 +1,7 @@
 ---
 intent: 046-owner-stall-alerts
 phase: inception
-status: construction
+status: complete
 created: "2026-12-03T00:49:24Z"
 updated: "2026-12-03T00:49:24Z"
 ---
