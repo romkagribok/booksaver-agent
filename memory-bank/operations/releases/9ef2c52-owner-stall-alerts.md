@@ -51,6 +51,12 @@ Dockerfile deploy pyproject.toml compose.yml`: `check_coordinator.py`, `monitori
   `no_equivalent_offer` results is not a stall: that code counts as a conclusive result
   (`SqliteMonitoringStallRepository`), so no notice is expected for it.
 
+## Superseded
+
+Release `6adbf24-login-worker-liveness.md` (intent 047) later replaced this image with
+`arm64-6adbf24`, whose code contains `9ef2c52`; the owner stall lines stay live. The rollback
+below now also removes intent 047's change; use that release's rollback first.
+
 ## Rollback
 
 ```bash
