@@ -797,9 +797,9 @@ Jev selects and code proves booked totals and refund terms the code reader canno
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-240` | Prove a Jev-selected booked total | Jev sync | Planned | `001-jev-reservation-facts/stories/001-prove-selected-total.md` |
-| `US-241` | Prove Jev-selected refund terms | Jev sync | Planned | `001-jev-reservation-facts/stories/002-prove-selected-refund-terms.md` |
-| `US-242` | Keep assisted syncs bounded and visible | Jev sync | Planned | `001-jev-reservation-facts/stories/003-bound-and-surface-assisted-syncs.md` |
+| `US-240` | Prove a Jev-selected booked total | Jev sync | Complete | `001-jev-reservation-facts/stories/001-prove-selected-total.md` |
+| `US-241` | Prove Jev-selected refund terms | Jev sync | Complete | `001-jev-reservation-facts/stories/002-prove-selected-refund-terms.md` |
+| `US-242` | Keep assisted syncs bounded and visible | Jev sync | Complete | `001-jev-reservation-facts/stories/003-bound-and-surface-assisted-syncs.md` |
 
 ## 030-jev-only-booksaver
 
@@ -941,9 +941,9 @@ Accurate, legible reports for users.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-265` | A passed free-cancellation date is read as ended | Jev sync | Planned | `001-legible-reports/stories/001-cancellation-ended.md` |
-| `US-266` | /bookings and /savings are legible | Telegram | Planned | `001-legible-reports/stories/002-bookings-and-savings.md` |
-| `US-267` | /checks, /checknow and the alert speak plainly | Telegram | Planned | `001-legible-reports/stories/003-checks-and-alert.md` |
+| `US-265` | A passed free-cancellation date is read as ended | Jev sync | Complete | `001-legible-reports/stories/001-cancellation-ended.md` |
+| `US-266` | /bookings and /savings are legible | Telegram | Complete | `001-legible-reports/stories/002-bookings-and-savings.md` |
+| `US-267` | /checks, /checknow and the alert speak plainly | Telegram | Complete | `001-legible-reports/stories/003-checks-and-alert.md` |
 
 ## 041-desktop-price-trial
 
@@ -965,9 +965,9 @@ Move BookSaver production from the VPS to the owner's home server.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-271` | The server stays up with the lid closed and recovers by itself | Home server | Planned | `001-home-server-host/stories/001-stays-up-and-recovers.md` |
-| `US-272` | The owner administers the server from anywhere without an open port | Home server | Planned | `001-home-server-host/stories/002-private-admin-access.md` |
-| `US-273` | Containers start unattended behind one front door | Home server | Planned | `001-home-server-host/stories/003-containers-start-unattended.md` |
+| `US-271` | The server stays up with the lid closed and recovers by itself | Home server | Complete | `001-home-server-host/stories/001-stays-up-and-recovers.md` |
+| `US-272` | The owner administers the server from anywhere without an open port | Home server | Complete | `001-home-server-host/stories/002-private-admin-access.md` |
+| `US-273` | Containers start unattended behind one front door | Home server | Complete | `001-home-server-host/stories/003-containers-start-unattended.md` |
 
 ### 002-booksaver-on-home-server
 
@@ -1041,7 +1041,7 @@ A paste from a phone arrives whole in Booking.com's code boxes, and a dropped pa
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Planned | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |
+| `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Complete | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |
 
 ## 046-owner-stall-alerts
 

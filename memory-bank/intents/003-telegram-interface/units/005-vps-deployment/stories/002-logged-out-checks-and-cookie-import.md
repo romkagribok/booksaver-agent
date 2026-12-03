@@ -8,7 +8,7 @@ implemented: true
 
 **Intent:** `003-telegram-interface`
 **Unit:** `005-vps-deployment`
-**Status:** Ready
+**Status:** Complete
 **Tag:** Phase 3
 
 ## Story
@@ -26,3 +26,5 @@ implemented: true
 - Prices found logged-out are labeled as public rates in savings context (member deals may be better — never worse-informed alerts)
 
 ---
+
+Note (2026-12-03, intent 048 close-out): VPS deployment superseded by the intent 042 home-server migration; the VPS was deleted 2026-12-01.

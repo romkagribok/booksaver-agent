@@ -357,10 +357,12 @@ lsof -nP -iTCP -sTCP:LISTEN | grep -v 127.0.0.1    # nothing of ours on a non-lo
 ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password homeserver true   # Permission denied (publickey)
 ```
 
-Last full read-back: **pending** (end of bolt 116).
+Last full read-back: **2026-12-03T23:48:30Z** (intent 048 close-out). All values as listed. `brew services list`
+run without sudo shows tailscale `none` because it is a root service; `lsof` without sudo shows only
+`limactl` on `*:53` (Colima's DNS, reachable from the home network only).
 
 ## 8. Open items
 
-- Seven-day lid-closed soak started 2026-11-29; read `pmset -g log | grep -E "Entering Sleep"` on
-  or after 2026-12-06.
+- Done: lid-closed soak read at 2026-12-03T23:48:30Z after 4 days up with no sleep event; the owner accepted
+  4 of 7 days.
 - Done: VPS deleted by the owner on 2026-12-01 (UTC; owner, "vps is deleted").

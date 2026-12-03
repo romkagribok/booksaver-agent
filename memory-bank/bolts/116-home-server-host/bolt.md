@@ -3,21 +3,29 @@ id: 116-home-server-host
 unit: 001-home-server-host
 intent: 042-home-server-migration
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-stays-up-and-recovers
   - 002-private-admin-access
   - 003-containers-start-unattended
 created: "2026-11-29T20:17:07Z"
 started: "2026-11-29T20:35:43Z"
-completed: null
-current_stage: implement
+completed: "2026-12-03T23:48:30Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-11-29T20:36:41Z"
     artifact: implementation-plan.md
+  - name: implement
+    completed: "2026-12-03T23:48:30Z"
+    artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-12-03T23:48:30Z"
+    artifact: test-walkthrough.md
 requires_bolts: []
-enables_bolts: [117-booksaver-on-home-server, 118-backup-and-liveness]
+enables_bolts:
+  - 117-booksaver-on-home-server
+  - 118-backup-and-liveness
 requires_units: []
 blocks: false
 complexity:

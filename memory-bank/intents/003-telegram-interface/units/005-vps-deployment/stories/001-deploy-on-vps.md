@@ -26,3 +26,5 @@ implemented: true
 - Kill-and-restart test: process is restarted automatically, no Telegram update lost or duplicated, schedule resumes
 
 ---
+
+Note (2026-12-03, intent 048 close-out): VPS deployment superseded by the intent 042 home-server migration; the VPS was deleted 2026-12-01.

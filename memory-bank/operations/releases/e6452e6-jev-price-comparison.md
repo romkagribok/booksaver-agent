@@ -2,7 +2,7 @@
 version: jevcmp-e6452e6
 commit: e6452e63f4049ff85753d401f01f0fb6d2e0a331
 created: "2026-09-27T16:46:07Z"
-status: deployed-awaiting-key
+status: deployed-verified
 ---
 
 # Paired Jev price comparison — released, awaiting the TypeSafe key
@@ -43,3 +43,7 @@ Then: first real TypeSafe calls, a native two-result report for a manual `/check
 report, and 5–7 days of observation (`booksaver comparison report`). Rollback: set
 `enabled = false` (or remove the key) and recreate; history is kept.
 Evidence: `/opt/booksaver-releases/jevcmp-20260927/` (build/dev/stage/promotion logs).
+
+## Outcome
+
+Recorded 2026-12-03 (intent 048 close-out): the key was provisioned and the first real TypeSafe calls ran on 2026-10-01 (bolt 085 test report). Gate B was live in the bolt 088 test report (owner confirmed the native two-row report 2026-10-01; 81 scheduled pairs through 2026-10-10). Superseded by `a273c78-jev-only-price-method.md` (2026-10-12). The key variable is `BOOKSAVER_TYPESAFE_API_KEY`; the `/opt/booksaver-agent/.env` path above is the old VPS path. The comparison code and tables are being removed by intent 048.

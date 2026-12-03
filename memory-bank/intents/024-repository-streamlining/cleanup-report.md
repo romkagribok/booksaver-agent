@@ -1,10 +1,10 @@
 # Repository Cleanup Handoff
 
-Construction completed on `codex/streamline-retired-code`; the reviewed cleanup is now committed
-and submitted in PR #49 under the owner's subsequent release authorization. Current main PR #48
-was integrated while preserving other tasks' work. Merge/deployment are blocked by Bugbot usage
-limits; see the [release preflight](../../operations/releases/repository-streamlining-preflight.md).
-The user-authorized branch deletion is complete.
+Construction completed on `codex/streamline-retired-code`. PR #49 merged as `3fa2487` and deployed
+on 2026-09-06 after the owner explicitly waived the unavailable Bugbot check for this release.
+PR #48 was integrated while preserving device-adaptive login and other tasks' work. See the
+[release record](../../operations/releases/3fa2487-repository-streamlining.md) for staged runtime,
+live price, production-health and rollback evidence. The authorized branch deletion is complete.
 
 ## Result
 
@@ -59,11 +59,14 @@ five legacy name-only stage lists whose chronology cannot be reconstructed. Thes
 warnings, not false clean evidence; widespread cosmetic history rewrites were avoided. Future
 serializer updates preserve canonical second precision.
 
-This is offline code/packaging verification, not new live Booking.com qualification. No production
-services or account sessions were changed. Code publication/deployment now has owner
-authorization, subject to the unresolved merge gate. Current active branches and their worktree files remain available.
+The exact production image also passed isolated Chromium/shared-runtime checks and one live,
+notification-free owner price check through configured `consented_users` routing on a temporary
+state copy. It returned a valid authenticated-mobile-web price with no fallback or guard violations.
+Production health and schema18 integrity passed after deployment; rollback image and restricted
+backups remain available. This one owner check does not establish every invited-user scenario.
+Current active branches and their worktree files remain available.
 
 See [branch deletion evidence](../../bolts/072-lifecycle-and-branch-hygiene/branch-deletion-report.md)
-and the test reports for Bolts [069](../../bolts/070-retired-runtime/ddd-03-test-report.md),
-[070](../../bolts/071-shared-browser-and-tests/ddd-03-test-report.md), and
-[071](../../bolts/072-lifecycle-and-branch-hygiene/ddd-03-test-report.md).
+and the test reports for Bolts [070](../../bolts/070-retired-runtime/ddd-03-test-report.md),
+[071](../../bolts/071-shared-browser-and-tests/ddd-03-test-report.md), and
+[072](../../bolts/072-lifecycle-and-branch-hygiene/ddd-03-test-report.md).

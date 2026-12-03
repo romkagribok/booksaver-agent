@@ -1,10 +1,13 @@
 ---
 intent: 024-repository-streamlining
-status: blocked
+status: completed
 created: 2026-09-06T22:20:39Z
 ---
 
 # Repository Streamlining Release Preflight
+
+This is the historical pre-merge snapshot. The owner subsequently waived the unavailable Bugbot
+check for PR #49, and the release completed. See [final release evidence](3fa2487-repository-streamlining.md).
 
 The user authorized committing, merging and redeploying the reviewed cleanup. PR #49 contains
 the release candidate. Current main PR #48 (`0ca8b8f`) was integrated before release, preserving
@@ -33,8 +36,10 @@ authorization. Check the final PR head again with scripts/bugbot_merge_gate.py a
 
 ## Read-only VPS snapshot
 
-At approximately 22:19 UTC, production was revision `4b52ea3`, image
+The earlier production snapshot was revision `4b52ea3`, image
 `sha256:aa67ef15c0ac13f911256696027bb7a87560080018995b304c865c86237db94d`.
+Before this release, the device-adaptive task deployed `0ca8b8f`; the actual rollback target was
+rechecked and preserved from that running image, as recorded in the final release evidence.
 BookSaver and Caddy were healthy; internal/public health returned 200; heartbeat was fresh;
 restarts/OOM were zero/false. SQLite schema18 quick_check passed and foreign-key violations were
 zero. There was no active browser process or unfinished inventory run. Only SSH and Caddy ports

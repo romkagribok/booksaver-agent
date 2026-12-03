@@ -2,7 +2,7 @@
 unit: 001-legible-reports
 intent: 040-legible-reports
 phase: construction
-status: in-progress
+status: complete
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-11-11T00:10:37Z"

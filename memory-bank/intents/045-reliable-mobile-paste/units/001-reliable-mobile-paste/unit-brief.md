@@ -2,7 +2,7 @@
 unit: 001-reliable-mobile-paste
 intent: 045-reliable-mobile-paste
 phase: inception
-status: stories-defined
+status: complete
 unit_type: frontend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-03T00:24:10Z"

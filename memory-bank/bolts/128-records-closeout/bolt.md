@@ -3,16 +3,22 @@ id: 128-records-closeout
 unit: 001-records-closeout
 intent: 048-maintenance-closeout
 type: simple-construction-bolt
-status: planned
+status: in-progress
 stories:
   - 001-shipped-work-closed
   - 002-stranded-evidence-merged
   - 003-docs-match-today
 created: "2026-12-03T23:41:53Z"
-started: null
+started: "2026-12-03T23:46:28Z"
 completed: null
-current_stage: null
-stages_completed: []
+current_stage: test
+stages_completed:
+  - name: plan
+    completed: "2026-12-03T23:46:28Z"
+    artifact: implementation-plan.md
+  - name: implement
+    completed: "2026-12-03T23:54:23Z"
+    artifact: implementation-walkthrough.md
 requires_bolts: []
 enables_bolts: []
 requires_units: []
@@ -48,9 +54,9 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stages
 
-- [ ] **1. Plan**: Pending → implementation-plan.md
-- [ ] **2. Implement**: Pending → implementation-walkthrough.md
-- [ ] **3. Test**: Pending → test-walkthrough.md
+- [x] **1. Plan**: Complete → implementation-plan.md
+- [x] **2. Implement**: Complete → implementation-walkthrough.md
+- [ ] **3. Test**: In progress → test-walkthrough.md
 
 ## Expected Outputs
 

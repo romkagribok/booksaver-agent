@@ -3,8 +3,8 @@
 ![BookSaver Agent logo](assets/booksaver-logo.png)
 
 BookSaver is a self-hosted Python agent that watches refundable Booking.com hotel
-reservations for a cheaper equivalent room. It re-runs the search with the original dates and
-occupancy and alerts the right user. Reservation changes happen independently in Booking.com;
+reservations and free-cancellation car rentals for a cheaper equivalent offer. It re-runs the
+search with the original dates, occupancy or rental details and alerts the right user. Reservation changes happen independently in Booking.com;
 BookSaver never cancels, books, pays, or runs a rebooking workflow.
 
 > [!WARNING]
@@ -21,11 +21,13 @@ The implementation includes:
 
 - bounded Browser Use browser execution with TypeSafe's Jev as the only model provider;
 - same-property, dates, occupancy, room-type, currency, and refundability checks;
+- car rental checks: same supplier, desk, local times, transmission, extras and payment timing,
+  unlimited mileage, and the same or a better class;
 - local SQLite history, redacted traces, and savings alerts;
 - automatic authenticated-account reservation discovery with visible eligibility reasons;
 - a private Telegram interface with owner-issued, single-use invites and per-user isolation;
 - encrypted, user-scoped Booking.com sessions;
-- Docker/systemd deployment and an opt-in HTTPS `/connect` login flow for a trusted VPS;
+- Docker/systemd deployment and an opt-in HTTPS `/connect` login flow for a trusted server;
 - a noVNC-compatible, deny-by-default login viewer with native mobile-keyboard controls;
 - immediate same-user `/connect` recovery after a viewer is closed or abandoned;
 - complete user purge across SQLite and encrypted sessions, plus Booking.com-only login navigation.
@@ -117,14 +119,14 @@ incident and alerts only the configured owner. Inspect encrypted local evidence 
 `booksaver incidents list` and `booksaver incidents inspect <INCIDENT_ID>`; bundles expire after
 seven days and are never sent through Telegram.
 
-## Recommended setup: private Telegram bot on your VPS
+## Recommended setup: private Telegram bot on your server
 
 ### Prerequisites
 
 - a Linux host with Docker Compose v2, 2 GB RAM minimum, and a DNS name if `/connect` is enabled;
 - a private Telegram bot token from BotFather and your numeric Telegram chat ID;
 - a TypeSafe API key (`BOOKSAVER_TYPESAFE_API_KEY`), required for price checks and account syncs;
-- acceptance of the trust boundary: the VPS runs the temporary login browser and must be under
+- acceptance of the trust boundary: the server runs the temporary login browser and must be under
   your control.
 
 ### Install
@@ -152,10 +154,14 @@ Booking.com reservations automatically. Use `/bookings` to refresh the account i
 why any reservation is ineligible for price-drop checks. Bare `/checknow` immediately shows saved
 caller-owned choices; selecting one runs a single fresh inventory verification and immediate price
 check through the coordinator.
-The first real Booking.com check is a required deployment test; VPS IPs can encounter bot walls.
+The first real Booking.com check is a required deployment test; datacenter IPs can encounter bot
+walls (cars.booking.com CAPTCHA-walled a VPS address where a home connection was not).
 
-The [VPS deployment runbook](memory-bank/operations/vps-deployment-runbook.md) covers DNS/TLS,
-backups, upgrades, smoke testing, recovery cookie import, and the non-Docker systemd alternative.
+The owner's deployment is described in the
+[home-server runbook](memory-bank/operations/home-server-runbook.md): Colima, Tailscale Funnel,
+shared Caddy, nightly copies and liveness pings. The retired
+[VPS deployment runbook](memory-bank/operations/vps-deployment-runbook.md) is kept as history; it
+still shows DNS/TLS, recovery cookie import, and the non-Docker systemd alternative.
 
 ## Local development and desktop operation
 
@@ -191,8 +197,8 @@ and `auth status|delete|import`. Run any command with `--help` for its full argu
   It sends bounded rendered page text to TypeSafe's Jev. Rendered content can include account or booking
   details; use a provider/data policy you accept.
 - `/connect` keeps credentials out of Telegram and BookSaver forms, but the browser executes on the
-  VPS. A compromised root account could still observe login input. This is the known hardening
-  boundary tracked in issue #6.
+  server. It runs in its own secret-less container (ADR-067) whose worker the owner is alerted
+  about if it stops recycling (ADR-071); a compromised host could still observe login input.
 - Telegram access is owner/invite only. There is no public-bot mode and no BookSaver-operated
   backend.
 

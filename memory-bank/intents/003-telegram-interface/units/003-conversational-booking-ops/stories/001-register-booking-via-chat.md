@@ -27,3 +27,5 @@ implemented: true
 - The booking appears in my `/bookings` and enters the check schedule
 
 ---
+
+Note (2026-12-03, intent 048 close-out): the BYO Anthropic key part is superseded by intent 030 / ADR-063; keys were removed in schema v24 on 2026-11-06.

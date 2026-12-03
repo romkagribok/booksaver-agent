@@ -1,0 +1,36 @@
+---
+unit: 001-records-closeout
+intent: 048-maintenance-closeout
+created: "2026-12-03T23:46:28Z"
+last_updated: "2026-12-03T23:54:23Z"
+---
+
+# Construction Log: 001-records-closeout
+
+## Original Plan
+
+**From Inception**: 1 bolt planned
+**Planned Date**: 2026-12-03
+
+| Bolt ID | Stories | Type |
+|---------|---------|------|
+| 128-records-closeout | US-299, US-300, US-301 | simple-construction-bolt |
+
+## Replanning History
+
+| Date | Action | Change | Reason | Approved |
+|------|--------|--------|--------|----------|
+
+## Current Bolt Structure
+
+| Bolt ID | Stories | Status | Changed |
+|---------|---------|--------|---------|
+| 128-records-closeout | US-299, US-300, US-301 | ⏳ in-progress | 2026-12-03T23:46:28Z |
+
+## Execution History
+
+| Date | Bolt | Event | Details |
+|------|------|-------|---------|
+| 2026-12-03T23:46:28Z | 128-records-closeout | started | Stage 1: plan, through the construction agent. Owner go-ahead 2026-12-03 ("everything else sounds good"); human stage checkpoints skipped under the standing waiver (CLAUDE.local.md point 4) |
+| 2026-12-03T23:46:28Z | 128-records-closeout | stage-complete | plan → implement; checkpoint skipped under the standing waiver |
+| 2026-12-03T23:54:23Z | 128-records-closeout | stage-complete | implement → test: bolts 097, 113, 116, 125 closed with `bolt-complete.cjs`; intent 003 completed; three release records verified; stranded evidence committed; README and Dockerfile header; checkpoint skipped under the standing waiver. Bolt 101 waits for the owner's `.env.example` edit |

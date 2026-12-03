@@ -2,11 +2,11 @@
 id: 001-paste-arrives-whole
 unit: 001-reliable-mobile-paste
 intent: 045-reliable-mobile-paste
-status: planned
+status: complete
 priority: must
 created: "2026-12-03T00:24:10Z"
 assigned_bolt: 125-reliable-mobile-paste
-implemented: false
+implemented: true
 ---
 
 # Story: US-295 A pasted code arrives whole, and a dropped paste says so
@@ -24,7 +24,7 @@ implemented: false
 - [x] **Given** the viewer is authorized but reconnecting, **When** the user pastes (paste event, Ctrl or Cmd+V, or the paste box), **Then** the status says nothing was pasted and to paste again once it says Connected.
 - [x] **Given** a paste in progress, **When** the viewer disconnects and reconnects, **Then** the Connected status says the paste was cut off and to check the field and paste again.
 - [x] **Given** the attempt has ended or been cancelled, **When** a paste arrives, **Then** no paste message replaces the final status.
-- [ ] **Given** a real login from the owner's phone, **When** a code is pasted once, **Then** it arrives whole (release read-back).
+- [x] **Given** a real login from the owner's phone, **When** a code is pasted once, **Then** it arrives whole (release read-back: `connect` at 2026-12-03T00:45:12Z, owner confirmed one paste).
 
 ## Technical Notes
 

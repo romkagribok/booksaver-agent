@@ -45,6 +45,8 @@ last_updated: "2026-11-30T14:53:25Z"
 | 2026-11-29T22:48:39Z | 116-home-server-host | tailnet-serve | Not listed in the plan, added under FR-4 (a service is reachable only over the tailnet): the owner ran `tailscale serve --bg 8080` and enabled HTTPS certificates for the tailnet. Read back from the owner's Mac: `https://homeserver.tail13d739.ts.net/whoami/` answers 200 with a valid certificate from 100.108.173.83, `tailscale serve status` says tailnet only, and a WebSocket upgrade on `/whoami/echo` returns 101 through Serve and Caddy |
 | 2026-11-29T22:48:59Z | 116-home-server-host | implement-work-done | Everything in the plan that can be done today is done. Open: the accessory setting (owner to confirm), the power-return test, the seven-day soak read on or after 2026-12-06, the walkthroughs. The bolt stays in the implement stage until then |
 | 2026-11-30T14:53:25Z | 116-home-server-host | power-return-and-cleanup | Owner reports the power-return test done (2026-11-30). Read back: last boot 2026-11-29 17:40 local on AC power, no boot since. Through the operations agent: the throwaway `whoami` service, its Caddy route and image removed; Caddy restarted; BookSaver's `/healthz` still answers `ok` from outside. Remaining before closing: the seven-day soak reading on or after 2026-12-06 |
+| 2026-12-03T23:48:30Z | 116-home-server-host | stage-complete | implement → test: walkthroughs written from this log by the intent 048 close-out; checkpoint skipped under the standing waiver |
+| 2026-12-03T23:48:30Z | 116-home-server-host | completed | Soak read after 4 days with no sleep event, accepted by the owner (2026-12-03, instead of waiting for 2026-12-06); runbook section 7 read back in full; USB keyboard and router isolation descoped; closed with `bolt-complete.cjs` |
 
 ## Execution Summary
 
@@ -52,11 +54,11 @@ last_updated: "2026-11-30T14:53:25Z"
 |--------|-------|
 | Original bolts planned | 1 |
 | Current bolt count | 1 |
-| Bolts completed | 0 |
-| Bolts in progress | 1 |
+| Bolts completed | 1 |
+| Bolts in progress | 0 |
 | Bolts remaining | 0 |
 | Replanning events | 2 |
 
 ## Notes
 
-The bolt stays in progress until the seven-day soak is read (on or after 2026-12-06).
+Closed 2026-12-03 by the intent 048 close-out with the soak accepted at 4 days.
