@@ -1,7 +1,7 @@
 ---
 intent: 047-login-worker-liveness
 phase: inception
-status: construction
+status: complete
 created: "2026-12-03T00:46:09Z"
 updated: "2026-12-03T00:46:09Z"
 ---

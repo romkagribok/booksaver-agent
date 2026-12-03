@@ -3,14 +3,14 @@ id: 127-login-worker-liveness
 unit: 001-login-worker-liveness
 intent: 047-login-worker-liveness
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-worker-cannot-be-jammed
   - 002-owner-told-when-worker-stuck
 created: "2026-12-03T00:46:09Z"
 started: "2026-12-03T00:47:40Z"
-completed: null
-current_stage: test
+completed: "2026-12-03T01:20:48Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-03T00:47:40Z"
@@ -47,8 +47,8 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stories Included
 
-- [ ] US-297: A half-sent request cannot jam the login worker (001-worker-cannot-be-jammed; Must)
-- [ ] US-298: The owner is told when the login worker did not recycle (002-owner-told-when-worker-stuck; Must)
+- [x] US-297: A half-sent request cannot jam the login worker (001-worker-cannot-be-jammed; Must)
+- [x] US-298: The owner is told when the login worker did not recycle (002-owner-told-when-worker-stuck; Must)
 
 ## Bolt Type
 
