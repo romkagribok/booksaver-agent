@@ -3,13 +3,13 @@ id: 126-owner-stall-alerts
 unit: 001-owner-stall-alerts
 intent: 046-owner-stall-alerts
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-owner-hears-of-stalls
 created: "2026-12-03T00:49:24Z"
 started: "2026-12-03T00:50:58Z"
-completed: null
-current_stage: test
+completed: "2026-12-03T02:33:33Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-03T00:50:58Z"

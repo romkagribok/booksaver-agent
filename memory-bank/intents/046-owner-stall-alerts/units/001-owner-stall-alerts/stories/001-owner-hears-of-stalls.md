@@ -2,11 +2,11 @@
 id: 001-owner-hears-of-stalls
 unit: 001-owner-stall-alerts
 intent: 046-owner-stall-alerts
-status: planned
+status: complete
 priority: must
 created: "2026-12-03T00:49:24Z"
 assigned_bolt: 126-owner-stall-alerts
-implemented: false
+implemented: true
 ---
 
 # Story: US-296 The owner hears when another user's monitoring stalls or recovers
