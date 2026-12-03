@@ -27,7 +27,7 @@ the runtime builds the owner alert from the Telegram client it already holds.
 ### Key Decisions
 
 - **Timeout, not threads**: the single-threaded loop stays; a stalled request costs 5 s and the watchdog bounds the rest (ADR-071).
-- **New process, not just idle**: the check needs a different boot identifier, so a frozen-then-resumed worker that never exited still alerts.
+- **New process, not idle**: the check needs only a different boot identifier, so a frozen-then-resumed worker that never exited still alerts, and a recycled worker already serving the next login does not (Codex review, PR #147).
 - **Background thread**: the check runs after the result is decided, so users wait for nothing.
 
 ### Deviations from Plan

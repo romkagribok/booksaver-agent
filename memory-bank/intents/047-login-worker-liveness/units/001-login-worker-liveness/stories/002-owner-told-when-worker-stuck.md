@@ -19,7 +19,7 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** an attempt that ended, **When** the worker answers idle with a new identifier within 90 seconds, **Then** nothing is sent.
+- [ ] **Given** an attempt that ended, **When** the worker answers with a new identifier (idle or already serving the next login) within 90 seconds, **Then** nothing is sent.
 - [ ] **Given** an attempt that ended, **When** the worker never answers, or answers with the identifier from before the attempt, **Then** the daemon logs a warning and the owner gets one Telegram message with how to restart the container.
 - [ ] **Given** a second stuck attempt within 30 minutes, **When** it is detected, **Then** no second message is sent.
 - [ ] **Given** any attempt, **When** its result is reported to the user, **Then** the check has not delayed it.

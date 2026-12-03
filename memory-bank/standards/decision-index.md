@@ -25,7 +25,7 @@ Use this to find relevant prior decisions when working on related features.
 - **Path**: `bolts/127-login-worker-liveness/adr-071-login-worker-liveness.md`
 - **Summary**: Login worker control requests time out after 5 s; `GET /health` reports a
   per-process boot identifier and `busy`. After each attempt the daemon waits up to 90 s, in the
-  background, for a new idle process and otherwise messages the owner (one per 30 minutes). A
+  background, for a new worker process and otherwise messages the owner (one per 30 minutes). A
   frozen worker is reported, not prevented.
 - **Read when**: Changing the login worker's control loop, `/health`, the remote runner's end of
   attempt, owner alerts, or the login threat model.

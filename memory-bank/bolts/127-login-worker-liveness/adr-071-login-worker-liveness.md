@@ -31,7 +31,8 @@ do 1. and 3." (intent 047).
 2. The worker picks a random boot identifier when it starts. `GET /health` returns it and
    whether an attempt is running, and nothing else.
 3. The daemon reads `/health` before each attempt. After it ends the attempt, a background
-   thread waits up to 90 seconds for an idle answer with a different identifier. If none comes, it
+   thread waits up to 90 seconds for an answer with a different identifier (idle or not: the
+   next login may already hold the restarted worker). If none comes, it
    logs a warning and sends the owner a Telegram message, at most one every 30 minutes, with the
    restart command. The user's result is never delayed.
 

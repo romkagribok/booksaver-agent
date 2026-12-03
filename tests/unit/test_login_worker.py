@@ -260,7 +260,8 @@ def test_worker_health_reports_boot_and_busy_only(monkeypatch: Any, tmp_path: Pa
         ([None, {"boot": "new", "busy": False}], True),
         ([None, None, None], False),
         ([{"boot": "old", "busy": False}] * 3, False),
-        ([{"boot": "new", "busy": True}] * 3, False),
+        ([{"boot": "new", "busy": True}], True),  # the next login already holds it
+        ([{"busy": False}] * 3, False),
     ],
 )
 def test_client_confirms_the_worker_restarted(

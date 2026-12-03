@@ -18,7 +18,7 @@ an attempt produces one Telegram message to the owner (US-297, US-298).
   - A boot identifier (`secrets.token_hex(8)`) chosen at worker start.
   - `GET /health` returning `{"boot", "busy"}`.
   - Client `health()` (5 s timeout, `None` when unreachable) and `confirm_recycled(before,
-    timeout=90)`, which polls every 2 s for an idle answer with a different identifier.
+    timeout=90)`, which polls every 2 s for an answer with a different identifier.
 - `browser_runner.py`: an optional `on_worker_stuck` callback. The runner reads `health()`
   before `start()` and, after `end()`, starts a daemon thread that calls the callback when
   `confirm_recycled` fails.

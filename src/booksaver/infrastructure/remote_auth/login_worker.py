@@ -276,12 +276,16 @@ class LoginWorkerClient:
     def confirm_recycled(
         self, before: dict[str, Any] | None, timeout: float = 90, interval: float = 2
     ) -> bool:
-        """Wait for the worker to answer idle from a new process; False if it never does."""
+        """Wait for an answer from a new worker process; False if it never comes.
+
+        A new boot identifier is enough: the next login may already hold the restarted worker
+        (Codex review, PR #147).
+        """
         old_boot = before.get("boot") if before else None
         end = time.monotonic() + timeout
         while True:
             now = self.health()
-            if now is not None and now.get("busy") is False and now.get("boot") != old_boot:
+            if now is not None and now.get("boot") not in (None, old_boot):
                 return True
             if time.monotonic() >= end:
                 return False

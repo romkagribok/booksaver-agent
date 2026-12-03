@@ -58,7 +58,7 @@ intent. It moves to a follow-up issue together with issue #6's remaining hardeni
 
 ### FR-3: The daemon checks the worker recycled and alerts the owner
 - **Description**: The daemon records the worker's identifier before each attempt. After it ends
-  the attempt, it waits up to 90 s for the worker to answer idle with a new identifier. If that
+  the attempt, it waits up to 90 s for the worker to answer with a new identifier. If that
   never happens, it logs a warning and sends the owner a Telegram message saying logins may be
   failing and how to restart the container. Messages are limited to one per 30 minutes. The
   check runs in the background and never delays the user's result.
