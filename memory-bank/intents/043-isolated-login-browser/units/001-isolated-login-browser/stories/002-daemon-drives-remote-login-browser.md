@@ -2,11 +2,11 @@
 id: 002-daemon-drives-remote-login-browser
 unit: 001-isolated-login-browser
 intent: 043-isolated-login-browser
-status: planned
+status: complete
 priority: must
 created: "2026-12-02T02:44:31Z"
 assigned_bolt: 121-isolated-login-browser
-implemented: false
+implemented: true
 ---
 
 # Story: US-284 The daemon drives the remote login browser and pulls only cookies
@@ -19,12 +19,12 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** `browser_worker_url` is set, **When** a user opens their `/connect` link, **Then** the daemon starts the attempt on the worker, connects over Playwright's remote protocol, and the Booking.com sign-in page appears in the viewer.
-- [ ] **Given** the remote browser, **When** the login window is prepared, **Then** Booking.com-only navigation, cancelled downloads, kiosk and full-screen window, and the mobile and desktop profiles behave as today (existing tests pass against the remote runner).
-- [ ] **Given** the viewer, **When** it connects to `/websockify`, **Then** Caddy still routes to `booksaver:6080`, the daemon passes the bytes to the worker's websockify unread, and a wrong token is refused by websockify.
-- [ ] **Given** a worker that cannot be reached, refuses the start, or drops the connection, **When** an attempt runs, **Then** it fails with the existing setup or browser failure message and no Chromium is launched in the daemon's container.
-- [ ] **Given** any end of an attempt, **When** the runner finishes, **Then** it closes the remote connection and asks the worker to end the attempt.
-- [ ] **Given** the owner on an iPhone in Telegram, **When** they log in using paste and switch to another app and back within three minutes, **Then** the login completes.
+- [x] **Given** `browser_worker_url` is set, **When** a user opens their `/connect` link, **Then** the daemon starts the attempt on the worker, connects over Playwright's remote protocol, and the Booking.com sign-in page appears in the viewer.
+- [x] **Given** the remote browser, **When** the login window is prepared, **Then** Booking.com-only navigation, cancelled downloads, kiosk and full-screen window, and the mobile and desktop profiles behave as today (existing tests pass against the remote runner).
+- [x] **Given** the viewer, **When** it connects to `/websockify`, **Then** Caddy still routes to `booksaver:6080`, the daemon passes the bytes to the worker's websockify unread, and a wrong token is refused by websockify.
+- [x] **Given** a worker that cannot be reached, refuses the start, or drops the connection, **When** an attempt runs, **Then** it fails with the existing setup or browser failure message and no Chromium is launched in the daemon's container.
+- [x] **Given** any end of an attempt, **When** the runner finishes, **Then** it closes the remote connection and asks the worker to end the attempt.
+- [x] **Given** the owner on an iPhone in Telegram, **When** they log in using paste and switch to another app and back within three minutes, **Then** the login completes.
 
 ## Technical Notes
 

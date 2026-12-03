@@ -1001,9 +1001,9 @@ Run the `/connect` login browser in its own container with no secrets or data (i
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-283` | The login browser runs in a fresh, locked-down container with nothing to steal | Login isolation | Planned | `001-isolated-login-browser/stories/001-fresh-locked-down-login-container.md` |
-| `US-284` | The daemon drives the remote login browser and pulls only cookies | Login isolation | Planned | `001-isolated-login-browser/stories/002-daemon-drives-remote-login-browser.md` |
-| `US-285` | Only the daemon's own browser decides that a login worked | Login isolation | Planned | `001-isolated-login-browser/stories/003-daemon-decides-login-success.md` |
+| `US-283` | The login browser runs in a fresh, locked-down container with nothing to steal | Login isolation | Complete | `001-isolated-login-browser/stories/001-fresh-locked-down-login-container.md` |
+| `US-284` | The daemon drives the remote login browser and pulls only cookies | Login isolation | Complete | `001-isolated-login-browser/stories/002-daemon-drives-remote-login-browser.md` |
+| `US-285` | Only the daemon's own browser decides that a login worked | Login isolation | Complete | `001-isolated-login-browser/stories/003-daemon-decides-login-success.md` |
 
 ## 044-car-rental-checks
 
@@ -1032,3 +1032,13 @@ Monitor Booking.com car rentals like hotels: sync, signed-in checks, car equival
 |-------|-------|-----|--------|------|
 | `US-293` | Car savings alert tells the user to review it in Booking.com | Car rental | Complete | `003-car-alerts-and-surfaces/stories/001-car-savings-alert.md` |
 | `US-294` | Checks, savings, `/checknow` and notices name the car | Car rental | Complete | `003-car-alerts-and-surfaces/stories/002-commands-and-notices-show-cars.md` |
+
+## 045-reliable-mobile-paste
+
+A paste from a phone arrives whole in Booking.com's code boxes, and a dropped paste says so.
+
+### 001-reliable-mobile-paste
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Planned | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |

@@ -1,7 +1,7 @@
 ---
 intent: 043-isolated-login-browser
 phase: inception
-status: inception-complete
+status: complete
 created: "2026-12-02T02:44:31Z"
 updated: "2026-12-02T03:15:01Z"
 ---

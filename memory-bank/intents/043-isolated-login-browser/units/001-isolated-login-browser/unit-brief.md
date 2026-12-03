@@ -2,7 +2,7 @@
 unit: 001-isolated-login-browser
 intent: 043-isolated-login-browser
 phase: inception
-status: stories-defined
+status: complete
 unit_type: backend
 default_bolt_type: simple-construction-bolt
 created: "2026-12-02T02:44:31Z"

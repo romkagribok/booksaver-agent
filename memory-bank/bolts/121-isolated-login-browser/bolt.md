@@ -3,15 +3,15 @@ id: 121-isolated-login-browser
 unit: 001-isolated-login-browser
 intent: 043-isolated-login-browser
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-fresh-locked-down-login-container
   - 002-daemon-drives-remote-login-browser
   - 003-daemon-decides-login-success
 created: "2026-12-02T02:44:31Z"
 started: "2026-12-02T02:59:56Z"
-completed: null
-current_stage: test
+completed: "2026-12-03T00:31:02Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-02T02:59:56Z"
@@ -51,9 +51,9 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stories Included
 
-- [ ] US-283: The login browser runs in a fresh, locked-down container with nothing to steal (001-fresh-locked-down-login-container; Must)
-- [ ] US-284: The daemon drives the remote login browser and pulls only cookies (002-daemon-drives-remote-login-browser; Must)
-- [ ] US-285: Only the daemon's own browser decides that a login worked (003-daemon-decides-login-success; Must)
+- [x] US-283: The login browser runs in a fresh, locked-down container with nothing to steal (001-fresh-locked-down-login-container; Must)
+- [x] US-284: The daemon drives the remote login browser and pulls only cookies (002-daemon-drives-remote-login-browser; Must)
+- [x] US-285: Only the daemon's own browser decides that a login worked (003-daemon-decides-login-success; Must)
 
 ## Bolt Type
 
