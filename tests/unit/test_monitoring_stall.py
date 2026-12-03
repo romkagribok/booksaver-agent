@@ -8,6 +8,8 @@ from booksaver.domain.account_sync import EligibilityReason, EligibilityStatus
 from booksaver.domain.monitoring_stall import (
     MonitoredReservation,
     StallReason,
+    owner_recovery_message,
+    owner_stall_message,
     stall_message,
     stall_reason,
 )
@@ -111,3 +113,18 @@ def test_a_car_held_for_unreadable_details_stalls_and_says_so() -> None:
     reason = stall_reason(held, NOW)
     assert reason is StallReason.TOTAL_UNCONFIRMED
     assert "car details" in stall_message(held, reason)[1]
+
+
+@pytest.mark.parametrize("reason", list(StallReason))
+def test_owner_stall_message_names_the_user_and_cause_only(reason: StallReason) -> None:
+    subject, body = owner_stall_message("@dad", reason)
+    assert subject == "BookSaver: @dad has a reservation that isn't being checked"
+    assert body.startswith("One of @dad's reservations has had no verified price for over 24 hours")
+
+
+def test_owner_recovery_message_names_the_user() -> None:
+    assert owner_recovery_message("User #4 (no @username)") == (
+        "BookSaver: User #4 (no @username)'s reservation is being checked again",
+        "A stalled reservation for User #4 (no @username) has a verified price again. "
+        "They were told.",
+    )

@@ -82,6 +82,7 @@ from booksaver.domain.value_objects import (
     NotificationSettings,
     Platform,
     StayDates,
+    TelegramBotSettings,
 )
 from booksaver.infrastructure.crypto.fernet_key_store import FernetKeyStore
 from booksaver.infrastructure.persistence.encrypted_session_store import (
@@ -2340,3 +2341,99 @@ def test_failed_provider_change_message_records_nothing_and_is_retried(
     assert _recorded_version(tmp_path, user_id) != "old-disclosure"
 
 
+
+
+OWNER_CHAT = 999
+
+
+def _owner_watched_stall(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, owner_chat: int | None = OWNER_CHAT,
+) -> tuple[CheckCoordinator, list[tuple[str, str, str]], str | None, int]:
+    """A stalled invited user's reservation; every Telegram send is captured with its chat."""
+    coordinator = _coordinator(tmp_path)
+    coordinator._config = replace(  # noqa: SLF001
+        coordinator._config,  # noqa: SLF001
+        telegram_bot_settings=TelegramBotSettings(owner_chat_id=owner_chat),
+    )
+    _run_slot, _sent, booking_id, user_id = _stalled_slot(tmp_path, coordinator, monkeypatch)
+    sent: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(
+        "booksaver.daemon.check_coordinator.TelegramNotifier.send",
+        lambda self, subject, body: sent.append((self._chat_id, subject, body)),
+    )
+    return coordinator, sent, booking_id, user_id
+
+
+def test_the_owner_hears_of_an_invited_users_stall_and_recovery_once_each(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, sent, booking_id, user_id = _owner_watched_stall(tmp_path, monkeypatch)
+
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+    assert [chat for chat, _s, _b in sent] == ["101", str(OWNER_CHAT)]
+    _chat, subject, body = sent[1]
+    assert subject == (
+        f"BookSaver: User #{user_id} (no @username) has a reservation that isn't being checked"
+    )
+    assert "can't be read from their account" in body  # the fixture's latest sync failed
+
+    _conclusive(tmp_path, booking_id)
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+    assert [chat for chat, _s, _b in sent] == ["101", str(OWNER_CHAT), "101", str(OWNER_CHAT)]
+    assert "being checked again" in sent[3][1]
+
+    # Content-free: the owner never sees the property, booking or Telegram identity.
+    for chat, owner_subject, owner_body in sent[1::2]:
+        text = owner_subject + owner_body
+        assert chat == str(OWNER_CHAT)
+        assert "Synthetic" not in text and "stall-" not in text and "101" not in text
+        assert str(booking_id) not in text
+
+
+def test_the_owner_gets_no_extra_line_for_their_own_stall(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, sent, _booking_id, user_id = _owner_watched_stall(tmp_path, monkeypatch)
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        store.conn.execute("UPDATE users SET role = 'user' WHERE role = 'owner'")
+        store.conn.execute("UPDATE users SET role = 'owner' WHERE user_id = ?", (user_id,))
+        store.conn.commit()
+
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+
+    assert [chat for chat, _s, _b in sent] == ["101"]
+
+
+def test_no_owner_line_without_an_owner_chat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, sent, _booking_id, user_id = _owner_watched_stall(
+        tmp_path, monkeypatch, owner_chat=None,
+    )
+
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+
+    assert [chat for chat, _s, _b in sent] == ["101"]
+
+
+def test_a_failed_owner_line_neither_repeats_nor_blocks_the_users_notice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, sent, _booking_id, user_id = _owner_watched_stall(tmp_path, monkeypatch)
+
+    def owner_down(self: Any, subject: str, body: str) -> None:
+        if self._chat_id == str(OWNER_CHAT):
+            raise OSError("telegram down")
+        sent.append((self._chat_id, subject, body))
+
+    monkeypatch.setattr("booksaver.daemon.check_coordinator.TelegramNotifier.send", owner_down)
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+    coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
+
+    assert [chat for chat, _s, _b in sent] == ["101"]
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        assert store.conn.execute(
+            "SELECT COUNT(*) FROM monitoring_stall_notices"
+        ).fetchone()[0] == 1
