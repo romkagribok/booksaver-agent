@@ -3,15 +3,15 @@ id: 113-legible-reports
 unit: 001-legible-reports
 intent: 040-legible-reports
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-cancellation-ended
   - 002-bookings-and-savings
   - 003-checks-and-alert
 created: "2026-11-11T00:10:37Z"
 started: "2026-11-11T00:11:18Z"
-completed: null
-current_stage: test
+completed: "2026-12-03T23:48:37Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-11-11T00:11:18Z"

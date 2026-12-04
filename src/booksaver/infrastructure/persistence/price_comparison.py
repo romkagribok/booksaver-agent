@@ -1,4 +1,4 @@
-"""SQLite persistence for Jev price runs and the historical paired-comparison spend (intent 026)."""
+"""SQLite persistence for Jev price runs: spend, daily cap, and diagnostics."""
 
 from __future__ import annotations
 
@@ -8,22 +8,6 @@ from datetime import datetime
 from booksaver.domain.price_comparison import JevUsage
 
 from .sqlite_store import SqliteStore
-
-
-class SqlitePriceComparisonRepository:
-    def __init__(self, store: SqliteStore) -> None:
-        self._store = store
-
-    def jev_cost_since(self, since: datetime, user_id: int) -> int:
-        """One user's charged Jev nano-USD since ``since`` (unknown-cost arms are not counted)."""
-
-        row = self._store.conn.execute(
-            "SELECT COALESCE(SUM(a.cost_nano_usd), 0) FROM price_comparison_arms a "
-            "JOIN price_comparisons c ON c.comparison_id = a.comparison_id "
-            "WHERE a.arm = 'jev' AND c.created_at >= ? AND c.user_id = ?",
-            (since.isoformat(), user_id),
-        ).fetchone()
-        return int(row[0])
 
 
 @dataclass(frozen=True, slots=True)

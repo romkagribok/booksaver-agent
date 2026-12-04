@@ -2,7 +2,7 @@
 
 **Unit ID:** `005-vps-deployment`
 **Intent:** `003-telegram-interface`
-**Status:** Planned
+**Status:** Complete
 **Build order:** 5
 
 ## Purpose

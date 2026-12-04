@@ -31,7 +31,6 @@ from booksaver.infrastructure.llm.typesafe_client import TypeSafeClient
 from booksaver.infrastructure.persistence.price_comparison import (
     JevPriceRun,
     SqliteJevPriceRunRepository,
-    SqlitePriceComparisonRepository,
 )
 from booksaver.infrastructure.persistence.sqlite_store import SqliteStore
 
@@ -111,9 +110,7 @@ class JevPrimaryPriceExecutor:
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         try:
             with SqliteStore(self._db_path) as store:
-                spent = SqliteJevPriceRunRepository(store).cost_since(
-                    day_start, user_id
-                ) + SqlitePriceComparisonRepository(store).jev_cost_since(day_start, user_id)
+                spent = SqliteJevPriceRunRepository(store).cost_since(day_start, user_id)
         except Exception:
             # Without a readable ledger the cap cannot be proven; fail closed.
             logger.warning("Jev spend ledger unavailable; refusing the run", exc_info=True)

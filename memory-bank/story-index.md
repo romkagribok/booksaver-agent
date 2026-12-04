@@ -797,9 +797,9 @@ Jev selects and code proves booked totals and refund terms the code reader canno
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-240` | Prove a Jev-selected booked total | Jev sync | Planned | `001-jev-reservation-facts/stories/001-prove-selected-total.md` |
-| `US-241` | Prove Jev-selected refund terms | Jev sync | Planned | `001-jev-reservation-facts/stories/002-prove-selected-refund-terms.md` |
-| `US-242` | Keep assisted syncs bounded and visible | Jev sync | Planned | `001-jev-reservation-facts/stories/003-bound-and-surface-assisted-syncs.md` |
+| `US-240` | Prove a Jev-selected booked total | Jev sync | Complete | `001-jev-reservation-facts/stories/001-prove-selected-total.md` |
+| `US-241` | Prove Jev-selected refund terms | Jev sync | Complete | `001-jev-reservation-facts/stories/002-prove-selected-refund-terms.md` |
+| `US-242` | Keep assisted syncs bounded and visible | Jev sync | Complete | `001-jev-reservation-facts/stories/003-bound-and-surface-assisted-syncs.md` |
 
 ## 030-jev-only-booksaver
 
@@ -832,9 +832,9 @@ Run BookSaver on Jev alone. Unit 1: Jev reads totals and refund terms; Claude re
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-251` | Drop the Claude tables | Jev only | In progress (released; bolt 101 open for US-253) | `004-claude-data-config-docs/stories/001-drop-claude-tables.md` |
-| `US-252` | Retire the Claude config keys | Jev only | In progress (released; bolt 101 open for US-253) | `004-claude-data-config-docs/stories/002-retire-claude-config.md` |
-| `US-253` | Update docs and close the issues | Jev only | In progress (issues closed; `.env.example` still names the Anthropic key) | `004-claude-data-config-docs/stories/003-update-docs-and-issues.md` |
+| `US-251` | Drop the Claude tables | Jev only | Complete | `004-claude-data-config-docs/stories/001-drop-claude-tables.md` |
+| `US-252` | Retire the Claude config keys | Jev only | Complete | `004-claude-data-config-docs/stories/002-retire-claude-config.md` |
+| `US-253` | Update docs and close the issues | Jev only | Complete | `004-claude-data-config-docs/stories/003-update-docs-and-issues.md` |
 
 ## 031-cancelled-card-trip-count
 
@@ -941,9 +941,9 @@ Accurate, legible reports for users.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-265` | A passed free-cancellation date is read as ended | Jev sync | Planned | `001-legible-reports/stories/001-cancellation-ended.md` |
-| `US-266` | /bookings and /savings are legible | Telegram | Planned | `001-legible-reports/stories/002-bookings-and-savings.md` |
-| `US-267` | /checks, /checknow and the alert speak plainly | Telegram | Planned | `001-legible-reports/stories/003-checks-and-alert.md` |
+| `US-265` | A passed free-cancellation date is read as ended | Jev sync | Complete | `001-legible-reports/stories/001-cancellation-ended.md` |
+| `US-266` | /bookings and /savings are legible | Telegram | Complete | `001-legible-reports/stories/002-bookings-and-savings.md` |
+| `US-267` | /checks, /checknow and the alert speak plainly | Telegram | Complete | `001-legible-reports/stories/003-checks-and-alert.md` |
 
 ## 041-desktop-price-trial
 
@@ -965,9 +965,9 @@ Move BookSaver production from the VPS to the owner's home server.
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-271` | The server stays up with the lid closed and recovers by itself | Home server | Planned | `001-home-server-host/stories/001-stays-up-and-recovers.md` |
-| `US-272` | The owner administers the server from anywhere without an open port | Home server | Planned | `001-home-server-host/stories/002-private-admin-access.md` |
-| `US-273` | Containers start unattended behind one front door | Home server | Planned | `001-home-server-host/stories/003-containers-start-unattended.md` |
+| `US-271` | The server stays up with the lid closed and recovers by itself | Home server | Complete | `001-home-server-host/stories/001-stays-up-and-recovers.md` |
+| `US-272` | The owner administers the server from anywhere without an open port | Home server | Complete | `001-home-server-host/stories/002-private-admin-access.md` |
+| `US-273` | Containers start unattended behind one front door | Home server | Complete | `001-home-server-host/stories/003-containers-start-unattended.md` |
 
 ### 002-booksaver-on-home-server
 
@@ -1041,7 +1041,7 @@ A paste from a phone arrives whole in Booking.com's code boxes, and a dropped pa
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Planned | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |
+| `US-295` | A pasted code arrives whole, and a dropped paste says so | Remote login paste | Complete | `001-reliable-mobile-paste/stories/001-paste-arrives-whole.md` |
 
 ## 046-owner-stall-alerts
 
@@ -1063,3 +1063,22 @@ The login worker cannot be jammed, and the owner is told when it did not recycle
 |-------|-------|-----|--------|------|
 | `US-297` | A half-sent request cannot jam the login worker | Login isolation | Complete | `001-login-worker-liveness/stories/001-worker-cannot-be-jammed.md` |
 | `US-298` | The owner is told when the login worker did not recycle | Login isolation | Complete | `001-login-worker-liveness/stories/002-owner-told-when-worker-stuck.md` |
+
+## 048-maintenance-closeout
+
+Close out loose ends before maintenance mode (records, stranded evidence, docs, retired Jev comparison, hygiene).
+
+### 001-records-closeout
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-299` | Every shipped piece of work is closed in the records | Maintenance | Planned | `001-records-closeout/stories/001-shipped-work-closed.md` |
+| `US-300` | Release evidence left outside main is merged | Maintenance | Planned | `001-records-closeout/stories/002-stranded-evidence-merged.md` |
+| `US-301` | The README and deployment docs describe what runs today | Maintenance | Planned | `001-records-closeout/stories/003-docs-match-today.md` |
+
+### 002-retire-jev-comparison
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-302` | The retired Jev comparison is removed from code, config and database | Maintenance | Planned | `002-retire-jev-comparison/stories/001-comparison-removed.md` |
+| `US-303` | The repository is tidy and watched for vulnerable dependencies | Maintenance | Planned | `002-retire-jev-comparison/stories/002-repository-hygiene.md` |

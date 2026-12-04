@@ -19,7 +19,6 @@ class DictSource:
 
 def _base(limits: dict | None = None) -> dict:
     data = {
-        "schedule": {"check_interval": "6h"},
         "storage": {"data_directory": "~/.booksaver-test"},
     }
     if limits is not None:

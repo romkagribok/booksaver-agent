@@ -57,8 +57,6 @@ def test_production_config_with_old_keys_still_loads(
             "messages_per_minute_per_chat": 15,
         },
         "jev_comparison": {
-            "enabled": False,
-            "participants": "all",
             "max_daily_cost_usd": "0.25",
         },
     }
@@ -73,7 +71,6 @@ def test_production_config_with_old_keys_still_loads(
         limits.messages_per_minute_per_chat,
     ) == (12, 15)
     assert cfg.agent_settings.max_job_cost_micro_usd == 1_000_000
-    assert cfg.jev_comparison_settings.enabled is False
     assert cfg.jev_comparison_settings.max_daily_cost_nano_usd == 250_000_000
 
 

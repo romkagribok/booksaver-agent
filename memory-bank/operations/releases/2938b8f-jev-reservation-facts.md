@@ -2,7 +2,7 @@
 version: jevfacts-2938b8f
 commit: 2938b8f498
 created: "2026-11-04T00:59:30Z"
-status: deployed-awaiting-readback
+status: deployed-verified
 recorded: "2026-11-04T01:00:01Z"
 ---
 
@@ -43,4 +43,4 @@ upcoming stays get the stall message; sync limit 300 s, jobs 480 s.
 
 ## Production read-back
 
-Pending: owner's scheduled run 2026-11-04T06:07Z, the dad's 13:56Z.
+Read-back recorded 2026-12-03 (intent 048 close-out): covered by the `d0424de-jev-reservation-reader.md` and `21694ab-jev-reads-reservation-facts.md` release records (nine production syncs from 2026-11-04T20:00Z read totals on every page; later syncs read all 7 upcoming reservations). `d0424de` superseded this release's reader design the same day (ADR-061, bolt 098).

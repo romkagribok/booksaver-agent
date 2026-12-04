@@ -1,7 +1,7 @@
 ---
 intent: 045-reliable-mobile-paste
 bolts: [125-reliable-mobile-paste]
-status: awaiting-read-back
+status: deployed-verified
 created: "2026-12-03T00:37:42Z"
 ---
 
@@ -38,12 +38,21 @@ Dockerfile deploy pyproject.toml`). `compose.yml` and `config.toml` are unchange
       `pasteKeyIntervalMs=150` and the `pasteUnavailable()` calls.
 - [x] **Login container**: on `sha256:18acf8fe…`, `RestartCount` 1 after the daemon's startup
       recycle (ADR-067), as designed.
-- [ ] **Owner's real paste (US-295)**: one `/connect` login from the iPhone with a code pasted
-      once arrives whole.
-- [ ] **Next scheduled slots**: completed as before.
+- [x] **Owner's real paste (US-295)**: one `/connect` login from the iPhone with a code pasted
+      once arrives whole. User 1's `connect` sync at 2026-12-03T00:45:12Z completed with a new
+      session, 7.5 minutes after promotion (the one before the deploy, 00:13:17Z, was
+      `incomplete`); the owner confirmed on 2026-12-03 that it was a single paste.
+- [x] **Next scheduled slots**: completed as before. Scheduled syncs for users 1, 3 and 4 after
+      the deploy all ended `complete` (read-only database read, 2026-12-03).
 
 ## Rollback
 
 ```bash
 ssh homeserver 'cd /opt/srv/booksaver && docker tag booksaver-agent:arm64-8fbc393 booksaver-agent:latest && docker compose up -d'
 ```
+
+## Final status
+
+`deployed-verified` at 2026-12-03T23:47:17Z, recorded by the intent 048 close-out. Container logs from this release
+were lost when release `6adbf24` recreated both containers at 01:19Z; the evidence above comes from
+the production database and the owner's confirmation.

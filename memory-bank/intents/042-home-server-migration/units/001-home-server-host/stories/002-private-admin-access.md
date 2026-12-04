@@ -2,11 +2,11 @@
 id: 002-private-admin-access
 unit: 001-home-server-host
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 116-home-server-host
-implemented: false
+implemented: true
 ---
 
 # Story: US-272 The owner administers the server from anywhere without an open port
@@ -19,11 +19,11 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** a device off the home network signed in to the tailnet, **When** it runs `ssh` to the server's tailnet name, **Then** it gets a shell; Screen Sharing connects the same way.
-- [ ] **Given** a host restart, **When** nobody logs in at the machine, **Then** the server is back on the tailnet.
-- [ ] **Given** a device not on the tailnet, **When** it scans the home public address, **Then** no TCP port is open.
-- [ ] **Given** the router's settings, **When** they are read, **Then** there is no port forward and UPnP is off (date recorded).
-- [ ] **Given** the router can isolate a wired device, **When** the server is placed there, **Then** it cannot open a connection to another home device.
+- [x] **Given** a device off the home network signed in to the tailnet, **When** it runs `ssh` to the server's tailnet name, **Then** it gets a shell; Screen Sharing connects the same way. Owner's phone-hotspot test, 2026-11-29T21:36Z.
+- [x] **Given** a host restart, **When** nobody logs in at the machine, **Then** the server is back on the tailnet. Read back 2026-11-29T21:36:45Z and after both restart tests.
+- [x] **Given** a device not on the tailnet, **When** it scans the home public address, **Then** no TCP port is open. Replaced by the plan's carrier-grade NAT check (router WAN address in 100.64.0.0/10, no forwards, UPnP off), read 2026-11-29T21:06Z.
+- [x] **Given** the router's settings, **When** they are read, **Then** there is no port forward and UPnP is off (date recorded). Owner read 2026-11-29T21:05Z; UPnP turned off then.
+- [ ] **Given** the router can isolate a wired device, **When** the server is placed there, **Then** it cannot open a connection to another home device. Descoped 2026-12-03 (intent 048 close-out): never set up or recorded; the eero is managed from its app only.
 
 ## Technical Notes
 

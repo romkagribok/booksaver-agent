@@ -35,7 +35,6 @@ from booksaver.infrastructure.llm.typesafe_client import (
 from booksaver.infrastructure.persistence.price_comparison import (
     JevPriceRun,
     SqliteJevPriceRunRepository,
-    SqlitePriceComparisonRepository,
 )
 from booksaver.infrastructure.persistence.sqlite_store import SqliteStore
 
@@ -636,9 +635,7 @@ def remaining_daily_nano_usd(
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     try:
         with SqliteStore(db_path) as store:
-            spent = SqliteJevPriceRunRepository(store).cost_since(
-                day_start, user_id
-            ) + SqlitePriceComparisonRepository(store).jev_cost_since(day_start, user_id)
+            spent = SqliteJevPriceRunRepository(store).cost_since(day_start, user_id)
     except Exception:
         logger.warning("Jev spend ledger unavailable; not asking Jev", exc_info=True)
         return 0

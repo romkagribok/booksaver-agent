@@ -39,8 +39,6 @@ data_directory = "{tmp_path}"
         source = _write_config(
             tmp_path / "config.toml",
             f'''[schedule]
-check_interval = "6h"
-
 [storage]
 data_directory = "{tmp_path}"
 
@@ -61,8 +59,6 @@ timezone_id = "Europe/Paris"
         source = _write_config(
             tmp_path / "config.toml",
             f'''[schedule]
-check_interval = "6h"
-
 [storage]
 data_directory = "{tmp_path}"
 
@@ -80,8 +76,6 @@ device_profile = "desktop-chromium"
         source = _write_config(
             tmp_path / "config.toml",
             f'''[schedule]
-check_interval = "6h"
-
 [storage]
 data_directory = "{tmp_path}"
 
@@ -122,8 +116,6 @@ session_timeout_seconds = 900
         source = _write_config(
             tmp_path / "config.toml",
             f'''[schedule]
-check_interval = "6h"
-
 [storage]
 data_directory = "{tmp_path}"
 
@@ -153,7 +145,7 @@ public_url = "{public_url}"
     def test_missing_data_directory_fails(self, tmp_path):
         source = _write_config(
             tmp_path / "config.toml",
-            '[schedule]\ncheck_interval = "6h"\n',
+            '[schedule]\n',
         )
         with pytest.raises(ConfigValidationError) as exc_info:
             load_config(source)
@@ -243,7 +235,7 @@ data_directory = "{tmp_path}"
     def test_notification_settings_optional(self, tmp_path):
         source = _write_config(
             tmp_path / "config.toml",
-            f'[schedule]\ncheck_interval = "1h"\n\n[storage]\ndata_directory = "{tmp_path}"\n',
+            f'[storage]\ndata_directory = "{tmp_path}"\n',
         )
         cfg = load_config(source)
         assert cfg.notification_settings.email is None

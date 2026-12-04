@@ -3,15 +3,15 @@ id: 097-jev-reservation-facts
 unit: 001-jev-reservation-facts
 intent: 029-jev-reservation-facts
 type: ddd-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-prove-selected-total
   - 002-prove-selected-refund-terms
   - 003-bound-and-surface-assisted-syncs
 created: "2026-11-03T19:24:37Z"
 started: "2026-11-03T21:24:43Z"
-completed: null
-current_stage: test
+completed: "2026-12-03T23:48:36Z"
+current_stage: null
 stages_completed:
   - name: domain-model
     completed: "2026-11-03T21:24:43Z"

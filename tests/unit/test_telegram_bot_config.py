@@ -17,7 +17,6 @@ class DictSource:
 
 def _base(telegram_bot: dict | None = None) -> dict:
     data = {
-        "schedule": {"check_interval": "6h"},
         "storage": {"data_directory": "~/.booksaver-test"},
     }
     if telegram_bot is not None:

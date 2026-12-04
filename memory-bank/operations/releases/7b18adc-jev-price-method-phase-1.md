@@ -2,7 +2,7 @@
 version: jevprimary-7b18adc
 commit: 7b18adc42068738abae69abe541f2fe5930315ad
 created: "2026-10-10T02:42:22Z"
-status: deployed-phase-1
+status: deployed-verified
 recorded: "2026-10-10T03:29:57Z"
 ---
 
@@ -58,3 +58,7 @@ renumber after #77.
 
 Decision review is tracked in GitHub issue #79.
 Evidence: `/opt/booksaver-releases/jevprimary-20261010/` (build, dev, stage and promotion logs).
+
+## Outcome
+
+Recorded 2026-12-03 (intent 048 close-out): phase 2 shipped in `a273c78-jev-only-price-method.md` (deployed-verified 2026-10-12T23:15:40Z).

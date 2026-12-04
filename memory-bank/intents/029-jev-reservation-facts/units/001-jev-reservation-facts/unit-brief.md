@@ -2,7 +2,7 @@
 unit: 001-jev-reservation-facts
 intent: 029-jev-reservation-facts
 phase: inception
-status: in-progress
+status: complete
 unit_type: backend
 default_bolt_type: ddd-construction-bolt
 created: "2026-11-03T19:24:37Z"

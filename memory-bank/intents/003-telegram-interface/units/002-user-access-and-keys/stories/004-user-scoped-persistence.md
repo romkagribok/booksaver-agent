@@ -8,7 +8,7 @@ implemented: true
 
 **Intent:** `003-telegram-interface`
 **Unit:** `002-user-access-and-keys`
-**Status:** Ready
+**Status:** Complete
 **Tag:** Phase 3
 
 ## Story

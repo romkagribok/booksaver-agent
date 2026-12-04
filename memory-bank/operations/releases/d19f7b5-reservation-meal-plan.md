@@ -2,7 +2,7 @@
 version: mealplan-d19f7b5
 commit: d19f7b5
 created: "2026-10-10T08:15:02Z"
-status: deployed-awaiting-readings
+status: deployed-verified
 recorded: "2026-10-10T08:17:33Z"
 ---
 
@@ -86,3 +86,7 @@ Rollback: `docker tag booksaver-agent:rollback-pre-mealplan-d19f7b5 booksaver-ag
 recreate. The previous image runs on the migrated database; the added columns are nullable or
 defaulted. Evidence: `/opt/booksaver-releases/mealplan-20261010/` (build, dev, stage and promotion
 logs for every candidate).
+
+## Production read-back
+
+Recorded 2026-12-03 (intent 048 close-out): readings are in the bolt 090 test report, section "Production readings (2026-10-12T22:48:46Z)" (5 reservations read: 1 breakfast, 4 none, none unknown, no traceback), and in `507aa5b-meal-plan-gate.md` (the release 1 startup defect did not recur).

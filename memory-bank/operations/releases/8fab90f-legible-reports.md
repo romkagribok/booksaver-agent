@@ -2,7 +2,7 @@
 version: legible-8fab90f
 commit: 8fab90f
 created: "2026-11-11T00:33:12Z"
-status: deployed
+status: deployed-verified
 recorded: "2026-11-11T00:33:45Z"
 ---
 
@@ -51,4 +51,4 @@ Bolt 113 (US-265, US-266, US-267).
 
 ## Production read-back
 
-Pending: user 1's scheduled run at 03:54Z and user 4's at 07:35Z on 2026-11-11.
+Read 2026-12-03 (intent 048 close-out, read-only production database): `booking_sync_runs` after the deploy show user 1 at 2026-11-11T03:56Z complete (2 found, 1 eligible) and user 4 at 07:38Z incomplete (6 found, 5 eligible), then complete (7 found, 5 eligible) at 14:29Z and 19:51Z. No `account_reservations` row has "Free cancellation ended on ...": the Aloft stay is past, so the ended-cancellation path is not observable in production now. Caveats: rendering of `/bookings`, `/savings` and `/checks` was evidenced on staging only (staged replay: no IDs or codes; real Aloft page read as ended 3/3 on staging).

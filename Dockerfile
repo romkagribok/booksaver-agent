@@ -1,4 +1,4 @@
-# BookSaver Agent — VPS deployment image (US-034, bolt 012).
+# BookSaver Agent — deployment image (US-034, bolt 012; built on the home server since 2026-11-30).
 #
 # Base: plain python:3.12-slim + `playwright install --with-deps chromium`,
 # rather than Microsoft's prebuilt mcr.microsoft.com/playwright/python image.

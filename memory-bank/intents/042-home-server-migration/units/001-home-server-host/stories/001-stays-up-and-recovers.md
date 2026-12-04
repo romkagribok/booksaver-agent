@@ -2,11 +2,11 @@
 id: 001-stays-up-and-recovers
 unit: 001-home-server-host
 intent: 042-home-server-migration
-status: draft
+status: complete
 priority: must
 created: "2026-11-29T20:17:07Z"
 assigned_bolt: 116-home-server-host
-implemented: false
+implemented: true
 ---
 
 # Story: US-271 The server stays up with the lid closed and recovers by itself
@@ -19,11 +19,11 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the lid is closed for seven days, **When** `pmset -g log` is read, **Then** it shows no sleep event in that period.
-- [ ] **Given** `shutdown -r` over SSH with the lid closed, **When** five minutes have passed, **Then** SSH answers and `who` shows a console session.
-- [ ] **Given** an SSH attempt with password authentication only, **When** it connects, **Then** it is refused with `Permission denied (publickey)`.
-- [ ] **Given** the screen is locked, **When** a USB keyboard is plugged in, **Then** it types at the lock screen.
-- [ ] **Given** the settings above, **When** the runbook is read, **Then** each has its command and its read-back.
+- [x] **Given** the lid is closed for seven days, **When** `pmset -g log` is read, **Then** it shows no sleep event in that period. Partial: read at 2026-12-03T23:48:30Z after 4 days 1 hour up (boot 2026-11-29 17:40 local), no sleep event, `SleepDisabled 1`; the owner accepted 4 of 7 days on 2026-12-03 instead of waiting for 2026-12-06.
+- [x] **Given** `shutdown -r` over SSH with the lid closed, **When** five minutes have passed, **Then** SSH answers and `who` shows a console session. Clean restart 2026-11-29 read back after 84 s; `who` shows the console session from automatic login.
+- [x] **Given** an SSH attempt with password authentication only, **When** it connects, **Then** it is refused with `Permission denied (publickey)`. Read back at 2026-12-03T23:48:30Z.
+- [ ] **Given** the screen is locked, **When** a USB keyboard is plugged in, **Then** it types at the lock screen. Descoped 2026-12-03 (intent 048 close-out): the owner never confirmed the accessory setting; recovery works over Tailscale and Screen Sharing.
+- [x] **Given** the settings above, **When** the runbook is read, **Then** each has its command and its read-back. Runbook section 7, run in full at 2026-12-03T23:48:30Z.
 
 ## Technical Notes
 

@@ -1,7 +1,7 @@
 ---
 intent: 042-home-server-migration
 phase: construction
-status: construction
+status: complete
 created: "2026-11-29T20:17:07Z"
 updated: "2026-11-29T21:58:49Z"
 ---
