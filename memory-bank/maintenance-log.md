@@ -86,3 +86,25 @@ and final status, `bolt-complete.cjs`, story, unit, intent and index statuses, w
 checkpoints may be skipped under the standing waiver, while the Codex merge gate still applies.
 
 ---
+
+## 2026-12-04T15:00:45Z - Maintenance mode (intent 048)
+
+**Triggered by**: owner on 2026-12-03, "I have built all the features that I wanted ... keep it in
+maintenance mode ... tie up all the loose ends"
+
+| Item | Outcome |
+|------|---------|
+| Open intents 003, 029, 030 (unit 004), 040, 042, 045 | Closed with evidence or written descopes; bolts 097, 101, 113, 116, 125 closed with `bolt-complete.cjs` |
+| Release records left non-final or outside `main` | Final statuses set; six stranded records and the unit 023-010 deployment notes committed (PR #151) |
+| Bolt 101 blocker from 2026-11-10 | Resolved: the owner removed `BOOKSAVER_LLM_API_KEY` from `.env.example` on 2026-12-03 |
+| Retired paired Jev comparison | Removed (schema 28 drops its tables); the caps in `[jev_comparison]` stay because they bound every live Jev check |
+| Dependency watch | Dependabot alerts and security updates on since 2026-12-03T23:49:15Z; no CI by owner decision, so test any dependency PR locally before merging |
+
+Known issues carried into maintenance mode, not fixed:
+
+- A timed-out browser run can leave Chromium running (2026-10-10 entry above).
+- Telegram `getUpdates` connection drops are logged as ERROR with a traceback, about once an hour; the bot retries.
+- Colima's DNS (`limactl`) listens on `*:53`, reachable from the home network only.
+- On 2026-12-03 two bookings had 51 and 86 consecutive failed checks; not investigated.
+
+---

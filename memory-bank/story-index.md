@@ -832,9 +832,9 @@ Run BookSaver on Jev alone. Unit 1: Jev reads totals and refund terms; Claude re
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-251` | Drop the Claude tables | Jev only | In progress (released; bolt 101 open for US-253) | `004-claude-data-config-docs/stories/001-drop-claude-tables.md` |
-| `US-252` | Retire the Claude config keys | Jev only | In progress (released; bolt 101 open for US-253) | `004-claude-data-config-docs/stories/002-retire-claude-config.md` |
-| `US-253` | Update docs and close the issues | Jev only | In progress (issues closed; `.env.example` still names the Anthropic key) | `004-claude-data-config-docs/stories/003-update-docs-and-issues.md` |
+| `US-251` | Drop the Claude tables | Jev only | Complete | `004-claude-data-config-docs/stories/001-drop-claude-tables.md` |
+| `US-252` | Retire the Claude config keys | Jev only | Complete | `004-claude-data-config-docs/stories/002-retire-claude-config.md` |
+| `US-253` | Update docs and close the issues | Jev only | Complete | `004-claude-data-config-docs/stories/003-update-docs-and-issues.md` |
 
 ## 031-cancelled-card-trip-count
 

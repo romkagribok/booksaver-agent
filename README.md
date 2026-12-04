@@ -13,6 +13,13 @@ BookSaver never cancels, books, pays, or runs a rebooking workflow.
 > Automated access may violate Booking.com's terms. Read the [full disclaimer](docs/DISCLAIMER.md)
 > and validate the tool with your own refundable booking before relying on it.
 
+## Project status: maintenance mode
+
+All planned features are shipped: hotel reservations and free-cancellation car rentals. Since
+2026-12-04 BookSaver is in maintenance mode: no new features are planned, Dependabot security
+updates are on, and bug reports go to the
+[issue tracker](https://github.com/romkagribok/booksaver-agent/issues).
+
 ## Current state
 
 See the [story index](memory-bank/story-index.md) for delivery and qualification status and the

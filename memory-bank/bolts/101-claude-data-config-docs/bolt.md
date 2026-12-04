@@ -3,15 +3,15 @@ id: 101-claude-data-config-docs
 unit: 004-claude-data-config-docs
 intent: 030-jev-only-booksaver
 type: ddd-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-drop-claude-tables
   - 002-retire-claude-config
   - 003-update-docs-and-issues
 created: "2026-11-04T16:13:23Z"
 started: "2026-11-06T03:03:29Z"
-completed: null
-current_stage: test
+completed: "2026-12-04T15:00:29Z"
+current_stage: null
 stages_completed:
   - name: domain-model
     completed: "2026-11-06T03:03:29Z"
