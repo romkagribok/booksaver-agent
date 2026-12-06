@@ -26,7 +26,7 @@ last_updated: "2026-12-03T23:53:47Z"
 
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
-| 129-retire-jev-comparison | US-302, US-303 | ⏳ in-progress | 2026-12-03T23:44:38Z |
+| 129-retire-jev-comparison | US-302, US-303 | ✅ complete | 2026-12-06T01:05:14Z |
 
 ## Execution History
 
@@ -36,3 +36,5 @@ last_updated: "2026-12-03T23:53:47Z"
 | 2026-12-03T23:44:38Z | 129-retire-jev-comparison | stage-complete | plan → implement; checkpoint skipped under the standing waiver |
 | 2026-12-03T23:53:47Z | 129-retire-jev-comparison | stage-complete | implement → test: comparison settings, repository, tables (schema 28) and tests removed; probe script removed; fixtures off `check_interval`; GitHub Dependabot alerts, security updates and branch auto-delete on; checkpoint skipped under the standing waiver |
 | 2026-12-03T23:53:47Z | 129-retire-jev-comparison | stage-complete | test: 2747 passed, 1 skipped, 0 warnings; ruff and mypy clean; checkpoint skipped under the standing waiver. Closes after the production read-back and cleanup |
+| 2026-12-06T01:04:40Z | 129-retire-jev-comparison | deployed | deployed: release `0d4a4f7` read back; schema 28; scheduled slot 19:31:39Z completed; caps intact; cleanup done |
+| 2026-12-06T01:05:14Z | 129-retire-jev-comparison | completed | Closed with `bolt-complete.cjs`; US-302 and US-303 complete; unit and intent 048 complete |

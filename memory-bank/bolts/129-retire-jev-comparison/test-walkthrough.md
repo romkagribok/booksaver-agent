@@ -21,7 +21,7 @@ Full gate green: ruff, mypy (121 files), pytest 2747 passed, 1 skipped (Linux-on
 - [x] Schema version assertions 27 → 28 in six integration tests
 - [x] Experiment-only config cases removed from `test_jev_comparison_config.py` and `test_agent_config.py`
 
-### Pending (release read-back)
+### Release read-back (`0d4a4f7-maintenance-closeout.md`)
 
-- [ ] Production migrates to 28, health passes, a price check runs
-- [ ] Stale worktrees, merged branches and old images removed after merge
+- [x] Production migrates to 28, health passes, a price check runs (2026-12-04T15:10Z; scheduled slot 19:31:39Z completed, read back 2026-12-06T01:04:40Z)
+- [x] Stale worktrees, merged branches and old images removed after merge (16 worktrees, 62 local and 81 remote branches, 12 image tags)

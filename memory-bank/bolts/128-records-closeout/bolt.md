@@ -3,15 +3,15 @@ id: 128-records-closeout
 unit: 001-records-closeout
 intent: 048-maintenance-closeout
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-shipped-work-closed
   - 002-stranded-evidence-merged
   - 003-docs-match-today
 created: "2026-12-03T23:41:53Z"
 started: "2026-12-03T23:46:28Z"
-completed: null
-current_stage: test
+completed: "2026-12-06T01:05:03Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-03T23:46:28Z"
@@ -19,6 +19,9 @@ stages_completed:
   - name: implement
     completed: "2026-12-03T23:54:23Z"
     artifact: implementation-walkthrough.md
+  - name: test
+    completed: "2026-12-06T01:04:40Z"
+    artifact: test-walkthrough.md
 requires_bolts: []
 enables_bolts: []
 requires_units: []
@@ -43,9 +46,9 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stories Included
 
-- [ ] US-299: Every shipped piece of work is closed in the records (001-shipped-work-closed; Must)
-- [ ] US-300: Release evidence left outside main is merged (002-stranded-evidence-merged; Must)
-- [ ] US-301: The README and deployment docs describe what runs today (003-docs-match-today; Should)
+- [x] US-299: Every shipped piece of work is closed in the records (001-shipped-work-closed; Must)
+- [x] US-300: Release evidence left outside main is merged (002-stranded-evidence-merged; Must)
+- [x] US-301: The README and deployment docs describe what runs today (003-docs-match-today; Should)
 
 ## Bolt Type
 
@@ -56,7 +59,7 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 - [x] **1. Plan**: Complete → implementation-plan.md
 - [x] **2. Implement**: Complete → implementation-walkthrough.md
-- [ ] **3. Test**: In progress → test-walkthrough.md
+- [x] **3. Test**: Complete → test-walkthrough.md
 
 ## Expected Outputs
 

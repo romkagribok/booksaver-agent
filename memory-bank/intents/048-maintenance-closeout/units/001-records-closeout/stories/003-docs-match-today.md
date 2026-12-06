@@ -2,11 +2,11 @@
 id: 003-docs-match-today
 unit: 001-records-closeout
 intent: 048-maintenance-closeout
-status: planned
+status: complete
 priority: should
 created: "2026-12-03T23:41:53Z"
 assigned_bolt: 128-records-closeout
-implemented: false
+implemented: true
 ---
 
 # Story: US-301 The README and deployment docs describe what runs today
@@ -19,8 +19,8 @@ implemented: false
 
 ## Acceptance Criteria
 
-- [ ] **Given** the README, **When** read, **Then** it mentions car rentals, describes generic server hosting and links the home-server runbook.
-- [ ] **Given** the VPS runbook and Dockerfile header, **When** read, **Then** they say the VPS was retired on 2026-12-01.
+- [x] **Given** the README, **When** read, **Then** it mentions car rentals, describes generic server hosting and links the home-server runbook.
+- [x] **Given** the VPS runbook and Dockerfile header, **When** read, **Then** they say the VPS was retired on 2026-12-01.
 
 ## Dependencies
 
