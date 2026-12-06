@@ -105,21 +105,9 @@ versioned `/connect` disclosure consent.
 
 The result is what check history, session refresh, and savings alerts are based on. Jev needs
 `BOOKSAVER_TYPESAFE_API_KEY` and is bounded by the model pin, per-check call cap, and daily cost
-cap in `[jev_comparison]`, whose `enabled` flag must stay false in this mode. Each run's provider
-cost and a content-free diagnostic are kept in `jev_price_runs` (`booksaver comparison report`).
-
-### Jev price comparison (paired mode)
-
-`[jev_comparison] enabled = true` plus `BOOKSAVER_TYPESAFE_API_KEY` runs a second, independent
-price method on every admitted manual and scheduled check: TypeSafe's Jev (`jev-1.13.0`, pinned)
-only chooses among options BookSaver builds from the page (a guarded control to click, the
-property heading, the room-name line, the whole-stay total, the stated cancellation and tax
-terms), while BookSaver code parses every amount and applies the unchanged validators. No other
-model is called in that method. Both methods start from the same session snapshot, run one after
-the other in random order under the single browser lease, and the booking owner receives one
-Telegram report with both results, timings, and AI costs. Only the existing method updates check
-history, sessions, and savings alerts. `participants = "all"` includes invitees; their booking
-page text is then sent to TypeSafe, so tell them first.
+cap in `[jev_comparison]`, a section that keeps its old name so existing configs still load.
+Each run's provider cost and a content-free diagnostic are kept in `jev_price_runs`
+(`booksaver comparison report`).
 
 If adaptive assistance indicates likely DOM drift, BookSaver correlates a content-free maintenance
 incident and alerts only the configured owner. Inspect encrypted local evidence with
@@ -130,7 +118,9 @@ seven days and are never sent through Telegram.
 
 ### Prerequisites
 
-- a Linux host with Docker Compose v2, 2 GB RAM minimum, and a DNS name if `/connect` is enabled;
+- a host that runs Linux containers with Docker Compose v2 (tested on a Linux server and on
+  macOS with Colima; Windows with WSL2 should work but is untested), 2 GB RAM minimum for the
+  containers, and a DNS name if `/connect` is enabled;
 - a private Telegram bot token from BotFather and your numeric Telegram chat ID;
 - a TypeSafe API key (`BOOKSAVER_TYPESAFE_API_KEY`), required for price checks and account syncs;
 - acceptance of the trust boundary: the server runs the temporary login browser and must be under
@@ -193,14 +183,14 @@ break-glass recovery path.
 Useful CLI commands include `bookings list`, `checks list`, `checks trace`, `savings list`,
 and `auth status|delete|import`. Run any command with `--help` for its full arguments.
 
-## Data, LLM, and security boundaries
+## Data, model, and security boundaries
 
 - Configuration, SQLite data, encrypted sessions, traces, and snapshots stay in the configured
   local data directory. Backups contain sensitive booking data and must be protected.
 - Secrets are read from environment variables, never from committed configuration:
   `BOOKSAVER_TELEGRAM_BOT_TOKEN`, `BOOKSAVER_TYPESAFE_API_KEY`, `BOOKSAVER_SECRET_KEY`, and
   optional `BOOKSAVER_SMTP_PASSWORD`.
-- BookSaver does not intentionally send cookies, passwords, MFA codes, or raw API keys to the LLM.
+- BookSaver does not intentionally send cookies, passwords, MFA codes, or raw API keys to the model.
   It sends bounded rendered page text to TypeSafe's Jev. Rendered content can include account or booking
   details; use a provider/data policy you accept.
 - `/connect` keeps credentials out of Telegram and BookSaver forms, but the browser executes on the
