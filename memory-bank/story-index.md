@@ -1072,13 +1072,13 @@ Close out loose ends before maintenance mode (records, stranded evidence, docs, 
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-299` | Every shipped piece of work is closed in the records | Maintenance | Planned | `001-records-closeout/stories/001-shipped-work-closed.md` |
-| `US-300` | Release evidence left outside main is merged | Maintenance | Planned | `001-records-closeout/stories/002-stranded-evidence-merged.md` |
-| `US-301` | The README and deployment docs describe what runs today | Maintenance | Planned | `001-records-closeout/stories/003-docs-match-today.md` |
+| `US-299` | Every shipped piece of work is closed in the records | Maintenance | Complete | `001-records-closeout/stories/001-shipped-work-closed.md` |
+| `US-300` | Release evidence left outside main is merged | Maintenance | Complete | `001-records-closeout/stories/002-stranded-evidence-merged.md` |
+| `US-301` | The README and deployment docs describe what runs today | Maintenance | Complete | `001-records-closeout/stories/003-docs-match-today.md` |
 
 ### 002-retire-jev-comparison
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-302` | The retired Jev comparison is removed from code, config and database | Maintenance | Planned | `002-retire-jev-comparison/stories/001-comparison-removed.md` |
-| `US-303` | The repository is tidy and watched for vulnerable dependencies | Maintenance | Planned | `002-retire-jev-comparison/stories/002-repository-hygiene.md` |
+| `US-302` | The retired Jev comparison is removed from code, config and database | Maintenance | Complete | `002-retire-jev-comparison/stories/001-comparison-removed.md` |
+| `US-303` | The repository is tidy and watched for vulnerable dependencies | Maintenance | Complete | `002-retire-jev-comparison/stories/002-repository-hygiene.md` |

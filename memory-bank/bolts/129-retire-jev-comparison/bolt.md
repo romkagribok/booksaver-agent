@@ -3,14 +3,14 @@ id: 129-retire-jev-comparison
 unit: 002-retire-jev-comparison
 intent: 048-maintenance-closeout
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-comparison-removed
   - 002-repository-hygiene
 created: "2026-12-03T23:41:53Z"
 started: "2026-12-03T23:44:38Z"
-completed: null
-current_stage: test
+completed: "2026-12-06T01:05:03Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-03T23:44:38Z"
@@ -45,8 +45,8 @@ Human stage checkpoints skipped under the owner's standing waiver (CLAUDE.local.
 
 ## Stories Included
 
-- [ ] US-302: The retired Jev comparison is removed from code, config and database (001-comparison-removed; Must)
-- [ ] US-303: The repository is tidy and watched for vulnerable dependencies (002-repository-hygiene; Should)
+- [x] US-302: The retired Jev comparison is removed from code, config and database (001-comparison-removed; Must)
+- [x] US-303: The repository is tidy and watched for vulnerable dependencies (002-repository-hygiene; Should)
 
 ## Bolt Type
 
