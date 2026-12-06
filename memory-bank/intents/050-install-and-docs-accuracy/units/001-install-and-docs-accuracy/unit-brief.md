@@ -2,7 +2,7 @@
 unit: 001-install-and-docs-accuracy
 intent: 050-install-and-docs-accuracy
 phase: inception
-status: in-progress
+status: complete
 unit_type: configuration
 default_bolt_type: simple-construction-bolt
 created: "2026-12-06T18:09:24Z"
