@@ -3,15 +3,15 @@ id: 131-install-and-docs-accuracy
 unit: 001-install-and-docs-accuracy
 intent: 050-install-and-docs-accuracy
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-root-install-isolated-login
   - 002-readme-matches-code
   - 003-stale-text-corrected
 created: "2026-12-06T18:09:24Z"
 started: "2026-12-06T18:09:44Z"
-completed: null
-current_stage: test
+completed: "2026-12-06T18:22:14Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-06T18:09:44Z"

@@ -1101,6 +1101,6 @@ Give the root install the isolated login container and correct stale README and 
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-305` | The recommended install runs the /connect login browser in its own container | Maintenance | Draft | `001-install-and-docs-accuracy/stories/001-root-install-isolated-login.md` |
-| `US-306` | The README matches the shipped code | Maintenance | Draft | `001-install-and-docs-accuracy/stories/002-readme-matches-code.md` |
-| `US-307` | Stale text outside the README is corrected | Maintenance | Draft | `001-install-and-docs-accuracy/stories/003-stale-text-corrected.md` |
+| `US-305` | The recommended install runs the /connect login browser in its own container | Maintenance | Complete | `001-install-and-docs-accuracy/stories/001-root-install-isolated-login.md` |
+| `US-306` | The README matches the shipped code | Maintenance | Complete | `001-install-and-docs-accuracy/stories/002-readme-matches-code.md` |
+| `US-307` | Stale text outside the README is corrected | Maintenance | Complete | `001-install-and-docs-accuracy/stories/003-stale-text-corrected.md` |

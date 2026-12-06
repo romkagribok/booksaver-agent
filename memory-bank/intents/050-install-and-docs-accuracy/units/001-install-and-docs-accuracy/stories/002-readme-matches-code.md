@@ -2,7 +2,7 @@
 id: 002-readme-matches-code
 unit: 001-install-and-docs-accuracy
 intent: 050-install-and-docs-accuracy
-status: draft
+status: complete
 priority: must
 created: "2026-12-06T18:09:24Z"
 assigned_bolt: 131-install-and-docs-accuracy
