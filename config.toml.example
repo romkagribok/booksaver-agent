@@ -32,6 +32,8 @@ poll_timeout_seconds = 30
 [remote_auth]
 enabled = true
 public_url = "https://connect.example.com" # Must match BOOKSAVER_AUTH_DOMAIN.
+# The login browser runs in its own secret-less container (docker-compose.yml, ADR-067).
+browser_worker_url = "http://booksaver-login:7000"
 session_timeout_seconds = 600
 
 [limits]

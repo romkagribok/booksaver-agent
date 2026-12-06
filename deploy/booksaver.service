@@ -1,5 +1,8 @@
 # systemd alternative to the Docker deployment (US-034), for a plain Linux VPS
-# without Docker. Install:
+# without Docker. Not exercised since the owner's VPS was retired on 2026-12-01.
+# These steps do not install the /connect login stack (Xvfb, x11vnc, websockify,
+# noVNC, Caddy); without it, sessions come from `booksaver auth import`.
+# Install:
 #
 #   sudo cp deploy/booksaver.service /etc/systemd/system/booksaver.service
 #   sudo useradd --system --create-home --home-dir /opt/booksaver booksaver
@@ -12,8 +15,9 @@
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now booksaver
 #
-# See memory-bank/operations/vps-deployment-runbook.md for the full walkthrough
-# (provisioning, secrets, upgrade, backup, and authenticated smoke test).
+# The retired memory-bank/operations/vps-deployment-runbook.md has the old
+# walkthrough; it is history, and its config examples are out of date. Use
+# config.toml.example and .env.example for current settings.
 
 [Unit]
 Description=BookSaver Agent daemon + Telegram bot
@@ -41,9 +45,10 @@ ExecStart=/opt/booksaver/.venv/bin/booksaver run
 Restart=on-failure
 RestartSec=10s
 
-# Stop is honored between scheduler jobs (ADR-006): an in-flight browser
-# check finishes first (bounded by [agent] check_timeout_seconds, default
-# 180s). Give SIGTERM that long before systemd escalates to SIGKILL.
+# Stop is honored between scheduler jobs (ADR-006): an in-flight job finishes
+# first. A Jev price run is bounded by [jev_comparison] arm_timeout_seconds
+# (150s by default, at most 180s). Give SIGTERM that long before systemd
+# escalates to SIGKILL.
 TimeoutStopSec=200s
 
 # Chromium is the resource-hungry part of a check; give the unit headroom on
@@ -53,7 +58,7 @@ MemoryMax=1200M
 
 # Light sandboxing. NoNewPrivileges/PrivateTmp are safe with headless
 # Chromium; ProtectSystem=strict plus an explicit ReadWritePaths keeps the
-# data directory (SQLite, session file, traces, snapshots) writable while
+# data directory (SQLite, encrypted sessions, traces) writable while
 # everything else stays read-only.
 NoNewPrivileges=true
 PrivateTmp=true

@@ -34,8 +34,8 @@ logger = logging.getLogger(__name__)
 
 WORKER_STUCK_MESSAGE = (
     "BookSaver: the login browser container did not restart after a login attempt, so new "
-    "logins may fail. Restart it on the home server: "
-    "cd /opt/srv/booksaver && docker compose restart booksaver-login"
+    "logins may fail. Restart it on the server, from the folder that holds BookSaver's "
+    "compose file: docker compose restart booksaver-login"
 )
 WORKER_STUCK_ALERT_INTERVAL_SECONDS = 1800
 

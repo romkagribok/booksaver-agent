@@ -4,8 +4,9 @@
 
 BookSaver is a self-hosted Python agent that watches refundable Booking.com hotel
 reservations and free-cancellation car rentals for a cheaper equivalent offer. It re-runs the
-search with the original dates, occupancy or rental details and alerts the right user. Reservation changes happen independently in Booking.com;
-BookSaver never cancels, books, pays, or runs a rebooking workflow.
+search with the original dates, occupancy or rental details and alerts the right user.
+Reservation changes happen independently in Booking.com; BookSaver never cancels, books, pays,
+or runs a rebooking workflow.
 
 > [!WARNING]
 > BookSaver is experimental personal-use software, not a hosted service. Booking.com UI changes,
@@ -20,13 +21,10 @@ All planned features are shipped: hotel reservations and free-cancellation car r
 updates are on, and bug reports go to the
 [issue tracker](https://github.com/romkagribok/booksaver-agent/issues).
 
-## Current state
+## What it includes
 
-See the [story index](memory-bank/story-index.md) for delivery and qualification status and the
-[decision index](memory-bank/standards/decision-index.md) for accepted architecture.
-The implementation includes:
-
-- bounded Browser Use browser execution with TypeSafe's Jev as the only model provider;
+- price checks in a local Chromium opened through a pinned Browser Use browser session, with
+  TypeSafe's Jev as the only model provider;
 - same-property, dates, occupancy, room-type, currency, and refundability checks;
 - car rental checks: same supplier, desk, local times, transmission, extras and payment timing,
   unlimited mileage, and the same or a better class;
@@ -34,13 +32,13 @@ The implementation includes:
 - automatic authenticated-account reservation discovery with visible eligibility reasons;
 - a private Telegram interface with owner-issued, single-use invites and per-user isolation;
 - encrypted, user-scoped Booking.com sessions;
-- Docker/systemd deployment and an opt-in HTTPS `/connect` login flow for a trusted server;
+- Docker Compose deployment and an opt-in HTTPS `/connect` login flow for a trusted server;
 - a noVNC-compatible, deny-by-default login viewer with native mobile-keyboard controls;
 - immediate same-user `/connect` recovery after a viewer is closed or abandoned;
 - complete user purge across SQLite and encrypted sessions, plus Booking.com-only login navigation.
 
-Use the [issue tracker](https://github.com/romkagribok/booksaver-agent/issues) for current open
-work. Qualification and live acceptance remain explicit gates in the lifecycle artifacts.
+The [story index](memory-bank/story-index.md) records the delivery history and the
+[decision index](memory-bank/standards/decision-index.md) the accepted architecture.
 
 ## How it works
 
@@ -51,10 +49,14 @@ work. Qualification and live acceptance remain explicit gates in the lifecycle a
    broad part of the day. At each slot it synchronizes that user's account once, then opens a fresh
    authenticated mobile Chromium context for every eligible booking. `/checknow` remains available
    for an immediate check.
-3. Every price check runs the pinned local Browser Use classic agent in a fresh local Chromium
-   profile, with TypeSafe's Jev as the model. Every physical action is code-authorized;
-   reservation, checkout, payment, cancellation, credential, MFA/captcha, arbitrary navigation,
-   shell, clipboard, upload, and download capabilities are absent.
+3. Every price check runs in a fresh local Chromium profile, opened through the pinned Browser
+   Use browser session. BookSaver's code builds the search and reads the page. TypeSafe's Jev
+   only chooses among options that code offers it, such as which control to click, which line
+   names the room, and which amount is the whole-stay total; code parses every amount.
+   Car-rental checks click nothing: Jev compares car classes and code reads each deal page.
+   Every physical action is code-authorized; reservation, checkout, payment, cancellation,
+   credential, MFA/captcha, arbitrary navigation, shell, clipboard, upload, and download
+   capabilities are absent.
 4. Only a cheaper, currency-aligned, still-refundable equivalent offer becomes a savings result.
 5. Telegram or email reports the result. You independently review and make any change in
    Booking.com; the next synchronization observes the updated account state.
@@ -70,15 +72,14 @@ and omitted counts are explicit. Room hints are recognized words, not semantic e
 claims; missing words mean unmentioned, not absent. Raw room labels, page text, screenshots,
 refundability prose, and secrets are not added to these diagnostics. This instrumentation does
 not change which offers are accepted or invoke additional models.
-When guarded recovery assists account discovery, the local log includes a synchronization run ID;
-inspect its content-free provider/call/token/action/timing audit with
-`booksaver bookings trace <SYNC_RUN_ID>`.
+
 Randomized slots are persisted locally, so restarts do not reroll or replay completed work. Send
 `/status` to see your own next planned UTC slot.
 
 TypeSafe's Jev (`BOOKSAVER_TYPESAFE_API_KEY`) is the only model provider and is required for
 price checks and for the reservation-facts part of account syncs. The only `[agent]` setting is
-`max_job_cost_usd` (USD 1.00 by default); keys from older config files are ignored. Every active user uses Jev:
+`max_job_cost_usd` (USD 1.00 by default); keys from older config files are ignored. Every active
+user uses Jev:
 
 ```toml
 [agentic_browser]
@@ -93,26 +94,21 @@ disabled by the BookSaver adapter.
 
 ### Jev as the price method
 
-`[agentic_browser] price_executor = "jev"` (ADR-056) runs Jev behind the provider-neutral port and
-the validators below. Browser Use drives a fresh local Chromium, injects encrypted Booking.com
-cookies through a code-owned local CDP connection, and exposes only guarded read-only
-clicks/scrolls/keys/waits and typed submissions; BookSaver constructs the trusted search URL and
-proves authentication independently. The executor returns observations only. BookSaver still
-verifies property, dates, occupancy, authentication, Genius evidence, currency, all-in totals,
-explicit refundability, room equivalence, and the cheapest valid offer before any savings alert,
-and an executor failure is terminal for that check. Invited users always require current
-versioned `/connect` disclosure consent.
+`[agentic_browser] price_executor = "jev"` (ADR-056) runs Jev behind the provider-neutral price
+port. Browser Use opens a fresh local Chromium, and BookSaver injects encrypted Booking.com
+cookies through a code-owned local CDP connection. On hotel pages BookSaver performs only
+guarded clicks and scrolls; it constructs the trusted search URL and proves authentication
+independently. The executor returns observations only. BookSaver still verifies property, dates,
+occupancy, authentication, Genius evidence, currency, all-in totals, explicit refundability, room
+equivalence, and the cheapest valid offer before any savings alert, and an executor failure is
+terminal for that check. Invited users always require current versioned `/connect` disclosure
+consent.
 
 The result is what check history, session refresh, and savings alerts are based on. Jev needs
 `BOOKSAVER_TYPESAFE_API_KEY` and is bounded by the model pin, per-check call cap, and daily cost
 cap in `[jev_comparison]`, a section that keeps its old name so existing configs still load.
 Each run's provider cost and a content-free diagnostic are kept in `jev_price_runs`
 (`booksaver comparison report`).
-
-If adaptive assistance indicates likely DOM drift, BookSaver correlates a content-free maintenance
-incident and alerts only the configured owner. Inspect encrypted local evidence with
-`booksaver incidents list` and `booksaver incidents inspect <INCIDENT_ID>`; bundles expire after
-seven days and are never sent through Telegram.
 
 ## Recommended setup: private Telegram bot on your server
 
@@ -146,6 +142,11 @@ docker compose ps
 docker compose logs -f booksaver
 ```
 
+The `remote-auth` profile starts Caddy for HTTPS and `booksaver-login`, a separate container
+that runs the temporary `/connect` login browser with no secret, configuration or volume
+(ADR-067). `config.toml.example` already points the daemon at it with
+`remote_auth.browser_worker_url`.
+
 In a private chat with the bot, send `/start`, then `/connect`. BookSaver discovers your
 Booking.com reservations automatically. Use `/bookings` to refresh the account inventory and see
 why any reservation is ineligible for price-drop checks. Bare `/checknow` immediately shows saved
@@ -154,11 +155,18 @@ check through the coordinator.
 The first real Booking.com check is a required deployment test; datacenter IPs can encounter bot
 walls (cars.booking.com CAPTCHA-walled a VPS address where a home connection was not).
 
+After a `/connect` login, code checks the signed-in Booking.com page before saving the session.
+If that page no longer matches what the code expects, BookSaver opens a content-free maintenance
+incident and alerts only the configured owner. Inspect encrypted local evidence with
+`booksaver incidents list` and `booksaver incidents inspect <INCIDENT_ID>`; bundles expire after
+seven days and are never sent through Telegram.
+
 The owner's deployment is described in the
 [home-server runbook](memory-bank/operations/home-server-runbook.md): Colima, Tailscale Funnel,
-shared Caddy, nightly copies and liveness pings. The retired
-[VPS deployment runbook](memory-bank/operations/vps-deployment-runbook.md) is kept as history; it
-still shows DNS/TLS, recovery cookie import, and the non-Docker systemd alternative.
+shared Caddy, nightly copies and liveness pings. The
+[VPS deployment runbook](memory-bank/operations/vps-deployment-runbook.md) is retired and kept as
+history only: its config examples are out of date, so follow this README, `config.toml.example`
+and `.env.example` instead.
 
 ## Local development and desktop operation
 
@@ -177,25 +185,29 @@ booksaver --help
 
 `booksaver init` creates `~/.booksaver/config.toml` with mode `0600`. For a desktop operator,
 enable the Telegram bot in that file, export the required `BOOKSAVER_*` values, and run
-`booksaver run`. Connect each admitted user through `/connect`; `auth import` remains a scoped
-break-glass recovery path.
+`booksaver run`. `/connect` needs the remote-auth stack from the Docker setup above: a public
+HTTPS name plus Xvfb, x11vnc, websockify and noVNC, which the image provides. Without it, give
+each admitted user a session with `booksaver auth import FILE --telegram-user-id <ID>`, using
+cookies exported from their own browser.
 
 Useful CLI commands include `bookings list`, `checks list`, `checks trace`, `savings list`,
 and `auth status|delete|import`. Run any command with `--help` for its full arguments.
 
 ## Data, model, and security boundaries
 
-- Configuration, SQLite data, encrypted sessions, traces, and snapshots stay in the configured
+- Configuration, SQLite data, encrypted sessions, and traces stay in the configured
   local data directory. Backups contain sensitive booking data and must be protected.
 - Secrets are read from environment variables, never from committed configuration:
   `BOOKSAVER_TELEGRAM_BOT_TOKEN`, `BOOKSAVER_TYPESAFE_API_KEY`, `BOOKSAVER_SECRET_KEY`, and
   optional `BOOKSAVER_SMTP_PASSWORD`.
 - BookSaver does not intentionally send cookies, passwords, MFA codes, or raw API keys to the model.
-  It sends bounded rendered page text to TypeSafe's Jev. Rendered content can include account or booking
-  details; use a provider/data policy you accept.
+  It sends bounded rendered page text to TypeSafe's Jev. Rendered content can include account or
+  booking details; use a provider/data policy you accept.
 - `/connect` keeps credentials out of Telegram and BookSaver forms, but the browser executes on the
-  server. It runs in its own secret-less container (ADR-067) whose worker the owner is alerted
-  about if it stops recycling (ADR-071); a compromised host could still observe login input.
+  server. With the setup above it runs in its own secret-less container (ADR-067) whose worker
+  the owner is alerted about if it stops recycling (ADR-071); a compromised host could still
+  observe login input. If `remote_auth.browser_worker_url` is unset, the login browser runs
+  inside the main container instead.
 - Telegram access is owner/invite only. There is no public-bot mode and no BookSaver-operated
   backend.
 

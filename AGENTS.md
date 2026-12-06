@@ -49,7 +49,7 @@ production in `requirements.lock`, and explained in `memory-bank/standards/tech-
 ## Architecture
 
 Keep the single-process, stdlib-first architecture and explicit domain types. Browser automation,
-LLM interpretation, account synchronization, persistence, savings evaluation, notifications, and
+model interpretation, account synchronization, persistence, savings evaluation, notifications, and
 access control must stay behind separate module boundaries. Binding architecture and technology
 constraints are in:
 

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import shlex
+import tomllib
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -120,16 +123,22 @@ def test_home_server_data_export_carries_database_and_sessions_but_not_process_f
         assert db.execute("select v from t").fetchone() == (42,)
 
 
-def _home_login_service() -> list[str]:
-    compose = (ROOT / "deploy/home-server/compose.yml").read_text()
-    section = compose.split("\n  booksaver-login:\n")[1].split("\nnetworks:")[0]
+LOGIN_COMPOSE_FILES = ("deploy/home-server/compose.yml", "docker-compose.yml")
+
+
+def _login_service(filename: str) -> list[str]:
+    compose = (ROOT / filename).read_text()
+    section = compose.split("\n  booksaver-login:\n")[1]
+    section = section.split("\nnetworks:")[0].split("\n  caddy:")[0]
     active = (line.split("#")[0].strip() for line in section.splitlines())
     return [line for line in active if line]
 
 
-def test_home_login_container_holds_nothing_worth_stealing() -> None:
-    # US-283: no secret, no volume, no config, and a locked-down private container.
-    service = _home_login_service()
+@pytest.mark.parametrize("filename", LOGIN_COMPOSE_FILES)
+def test_login_container_holds_nothing_worth_stealing(filename: str) -> None:
+    # US-283, US-305: no secret, no volume, no config, and a locked-down private container,
+    # at home and in the install the README recommends.
+    service = _login_service(filename)
     assert not any("BOOKSAVER_" in line for line in service)
     assert not any(line.startswith(("volumes:", "env_file:", "ports:")) for line in service)
     for setting in (
@@ -145,6 +154,24 @@ def test_home_login_container_holds_nothing_worth_stealing() -> None:
     ):
         assert setting in service
     assert any(line.startswith("cpus:") for line in service)
+
+
+def test_root_login_service_matches_the_home_one() -> None:
+    # US-305: the recommended install runs the same isolated login browser as production,
+    # started only with the remote-auth profile that also starts Caddy.
+    root = _login_service("docker-compose.yml")
+    assert 'profiles: ["remote-auth"]' in root
+    root.remove('profiles: ["remote-auth"]')
+    assert root == _login_service("deploy/home-server/compose.yml")
+
+
+def test_root_daemon_reaches_the_login_container_and_config_points_at_it() -> None:
+    compose = (ROOT / "docker-compose.yml").read_text()
+    active = [line.split("#")[0].strip() for line in compose.splitlines()]
+    assert "networks: [default, booksaver-login]" in active
+    assert "name: booksaver-login" in active
+    config = tomllib.loads((ROOT / "config.toml.example").read_text())
+    assert config["remote_auth"]["browser_worker_url"] == "http://booksaver-login:7000"
 
 
 def test_home_daemon_reaches_the_login_container_on_a_private_network() -> None:

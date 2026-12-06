@@ -74,8 +74,8 @@ data_directory = "~/.booksaver"  # Where all BookSaver data is stored — local 
 # poll_timeout_seconds = 30   # long-poll timeout, clamped to 25-50
 
 [remote_auth]
-# Phone-first Booking.com login through a Telegram Mini App and temporary VPS browser.
-# Requires a public DNS name pointing at Caddy on this VPS.
+# Phone-first Booking.com login through a Telegram Mini App and a temporary browser on
+# this server. Requires the Docker Compose remote-auth profile and a public HTTPS name.
 # enabled = false
 # public_url = "https://connect.example.com"
 # session_timeout_seconds = 600
@@ -679,9 +679,9 @@ def _make_notifiers(cfg: Config) -> list[Any]:
 def cmd_auth_import(args: argparse.Namespace) -> int:
     """US-078: import Booking.com cookies for one admitted Telegram user.
 
-    The VPS-compatible alternative to `booksaver auth` (which needs a display
-    for the headed login browser). See the runbook's "cookie-import" section
-    for how to export cookies and the security caution around them.
+    The display-free alternative to the `/connect` login browser, for installs
+    without the remote-auth stack. Exported cookies are login credentials: handle
+    the file as a secret and delete it after the import.
     """
     cfg, db_path = _db_path_for(args)
 
@@ -1214,8 +1214,8 @@ def create_parser() -> argparse.ArgumentParser:
     p_auth_import = auth_sub.add_parser(
         "import",
         help=(
-            "Import cookies exported from your own browser (VPS-compatible — no "
-            "display needed; see the runbook's cookie-import section)"
+            "Import cookies exported from your own browser (no display needed; "
+            "for installs without the /connect login stack)"
         ),
     )
     p_auth_import.add_argument(
