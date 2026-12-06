@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "booksaver-agent"
 version = "0.1.0"
-description = "Local daemon that monitors Booking.com hotel prices for refundable reservations"
+description = "Self-hosted daemon that watches refundable Booking.com hotel and car bookings for cheaper offers"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

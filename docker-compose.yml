@@ -7,9 +7,8 @@ services:
     init: true # reap zombie chromium processes cleanly on restart
     environment:
       # Secrets: set these in a local .env file (never commit it) or export
-      # them in the host shell before `docker compose up`. See
-      # memory-bank/operations/vps-deployment-runbook.md for the full list
-      # and how to generate BOOKSAVER_SECRET_KEY.
+      # them in the host shell before `docker compose up`. .env.example lists
+      # them and shows how to generate BOOKSAVER_SECRET_KEY.
       - BOOKSAVER_TELEGRAM_BOT_TOKEN=${BOOKSAVER_TELEGRAM_BOT_TOKEN:?set in .env}
       # TypeSafe key for Jev, the only model provider: required for price checks
       # and account syncs.
@@ -22,9 +21,9 @@ services:
       - ./config.toml:/data/config.toml:ro
     # Chromium is the memory-hungry part of this container: a single headless
     # tab routinely spikes to 300-500MB RSS during a check, on top of the
-    # ~100-150MB Python/Playwright baseline. The optional headed authentication
-    # stack overlaps briefly with the daemon and display processes, so 2GB is
-    # the supported floor; size up if you see OOMKilled in `docker inspect`.
+    # ~100-150MB Python/Playwright baseline, so 2GB is the supported floor;
+    # size up if you see OOMKilled in `docker inspect`. The /connect login
+    # browser has its own container and limit (booksaver-login below).
     mem_limit: 2g
     memswap_limit: 3g
     shm_size: 1g
@@ -34,10 +33,10 @@ services:
       # to the host.
       - "8080"
       - "6080"
-    # Stop is honored between scheduler jobs (ADR-006): an in-flight browser
-    # check finishes first (bounded by [agent] check_timeout_seconds, default
-    # 180s). A paired Jev comparison can run one 150s candidate arm before its
-    # baseline arm, so give SIGTERM that long before Docker escalates to SIGKILL.
+    # Stop is honored between scheduler jobs (ADR-006): an in-flight job
+    # finishes first. An account sync can run before a Jev price run, which is
+    # bounded by [jev_comparison] arm_timeout_seconds (150s by default, at most
+    # 180s), so give SIGTERM this long before Docker escalates to SIGKILL.
     stop_grace_period: 360s
     healthcheck:
       # Freshness probe against /data/heartbeat, which the daemon's main
@@ -50,6 +49,39 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+    # `default` is where Caddy reaches the daemon; `booksaver-login` is the
+    # private network to the login browser container.
+    networks: [default, booksaver-login]
+
+  # The /connect login browser (ADR-067). It gets no secret, no config and no volume, and
+  # reaches only the daemon on a private network. The worker serves one login attempt and
+  # exits; `restart: always` brings a clean container for the next one. It reuses the image
+  # the `booksaver` service builds, and config.toml points the daemon at it with
+  # [remote_auth] browser_worker_url. Keep it the same as deploy/home-server/compose.yml;
+  # tests/unit/test_remote_auth_deployment.py fails if the two drift apart.
+  booksaver-login:
+    image: booksaver-agent:latest
+    container_name: booksaver-login
+    profiles: ["remote-auth"]
+    command: ["login-worker"]
+    restart: always
+    init: true
+    environment:
+      - HOME=/tmp
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      # The image declares VOLUME /data; without this Docker would add an anonymous, writable
+      # volume that survives restarts. A root-owned empty tmpfs leaves nothing to read or keep.
+      - /data:size=1m,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.5
+    pids_limit: 512
+    shm_size: 512m
+    networks: [booksaver-login]
 
   caddy:
     image: caddy:2.10-alpine
@@ -68,6 +100,10 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+
+networks:
+  booksaver-login:
+    name: booksaver-login
 
 volumes:
   booksaver-data:
