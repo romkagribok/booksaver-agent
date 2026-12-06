@@ -1091,4 +1091,4 @@ Make the README accurate before the project goes quiet (hosts, retired paired mo
 
 | Story | Title | Tag | Status | File |
 |-------|-------|-----|--------|------|
-| `US-304` | README describes the shipped system accurately | Maintenance | Draft | `001-readme-accuracy/stories/001-readme-accurate.md` |
+| `US-304` | README describes the shipped system accurately | Maintenance | Complete | `001-readme-accuracy/stories/001-readme-accurate.md` |

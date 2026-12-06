@@ -25,7 +25,7 @@ last_updated: "2026-12-06T01:31:55Z"
 
 | Bolt ID | Stories | Status | Changed |
 |---------|---------|--------|---------|
-| 130-readme-accuracy | US-304 | 🔄 in-progress (closes after merge) | 2026-12-06T01:31:55Z |
+| 130-readme-accuracy | US-304 | ✅ complete | 2026-12-06T01:34:41Z |
 
 ## Execution History
 
@@ -35,3 +35,4 @@ last_updated: "2026-12-06T01:31:55Z"
 | 2026-12-06T01:31:07Z | 130-readme-accuracy | stage-complete | plan → implement; checkpoint skipped under the standing waiver |
 | 2026-12-06T01:31:55Z | 130-readme-accuracy | stage-complete | implement → test: README.md corrected; checkpoint skipped under the standing waiver |
 | 2026-12-06T01:31:55Z | 130-readme-accuracy | stage-complete | test: greps and validators pass; closes with `bolt-complete.cjs` after merge, as bolt 128 did |
+| 2026-12-06T01:34:41Z | 130-readme-accuracy | completed | PR #154 merged as 49e67f1 after Codex found no issues on 87b1ab1 (merge gate passed); docs-only, no deploy or release record; closed with `bolt-complete.cjs` |
