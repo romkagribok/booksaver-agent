@@ -1082,3 +1082,13 @@ Close out loose ends before maintenance mode (records, stranded evidence, docs, 
 |-------|-------|-----|--------|------|
 | `US-302` | The retired Jev comparison is removed from code, config and database | Maintenance | Complete | `002-retire-jev-comparison/stories/001-comparison-removed.md` |
 | `US-303` | The repository is tidy and watched for vulnerable dependencies | Maintenance | Complete | `002-retire-jev-comparison/stories/002-repository-hygiene.md` |
+
+## 049-final-readme-accuracy
+
+Make the README accurate before the project goes quiet (hosts, retired paired mode, Jev is a model).
+
+### 001-readme-accuracy
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-304` | README describes the shipped system accurately | Maintenance | Draft | `001-readme-accuracy/stories/001-readme-accurate.md` |
