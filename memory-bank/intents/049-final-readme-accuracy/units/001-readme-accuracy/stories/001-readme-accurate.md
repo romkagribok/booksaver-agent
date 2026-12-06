@@ -2,11 +2,11 @@
 id: 001-readme-accurate
 unit: 001-readme-accuracy
 intent: 049-final-readme-accuracy
-status: draft
+status: complete
 priority: must
 created: "2026-12-06T01:31:07Z"
 assigned_bolt: 130-readme-accuracy
-implemented: false
+implemented: true
 ---
 
 # Story: US-304 README describes the shipped system accurately
