@@ -161,9 +161,10 @@ incident and alerts only the configured owner. Inspect encrypted local evidence 
 `booksaver incidents list` and `booksaver incidents inspect <INCIDENT_ID>`; bundles expire after
 seven days and are never sent through Telegram.
 
-The owner's deployment is described in the
-[home-server runbook](memory-bank/operations/home-server-runbook.md): Colima, Tailscale Funnel,
-shared Caddy, nightly copies and liveness pings. The
+The owner's deployment runs on a home server set up from
+[romkagribok/home-server](https://github.com/romkagribok/home-server) (Colima, Tailscale Funnel,
+shared Caddy). BookSaver's part of it, including deploys, nightly copies and liveness pings, is in the
+[home-server runbook](memory-bank/operations/home-server-runbook.md). The
 [VPS deployment runbook](memory-bank/operations/vps-deployment-runbook.md) is retired and kept as
 history only: its config examples are out of date, so follow this README, `config.toml.example`
 and `.env.example` instead.
