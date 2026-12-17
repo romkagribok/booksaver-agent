@@ -1104,3 +1104,14 @@ Give the root install the isolated login container and correct stale README and 
 | `US-305` | The recommended install runs the /connect login browser in its own container | Maintenance | Complete | `001-install-and-docs-accuracy/stories/001-root-install-isolated-login.md` |
 | `US-306` | The README matches the shipped code | Maintenance | Complete | `001-install-and-docs-accuracy/stories/002-readme-matches-code.md` |
 | `US-307` | Stale text outside the README is corrected | Maintenance | Complete | `001-install-and-docs-accuracy/stories/003-stale-text-corrected.md` |
+
+## 051-car-offer-coverage
+
+### 001-car-offer-coverage
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-308` | Check terminal alternatives | Car | Complete | `001-car-offer-coverage/stories/001-terminal-alternatives.md` |
+| `US-309` | Explain car decisions | Car | Complete | `001-car-offer-coverage/stories/002-car-diagnostics.md` |
+| `US-310` | Verify discounted totals | Car | Complete | `001-car-offer-coverage/stories/003-final-price.md` |
+| `US-311` | Separate terminal alerts from savings | Car | Complete | `001-car-offer-coverage/stories/004-alternative-alerts.md` |

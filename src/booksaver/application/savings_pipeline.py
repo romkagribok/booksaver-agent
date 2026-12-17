@@ -5,13 +5,25 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from booksaver.domain.car_rental import CarDepot, CarFacts
+from booksaver.domain.car_rental import (
+    CarAlternative,
+    CarDepot,
+    CarFacts,
+    CarQuote,
+    is_terminal_alternative,
+)
 from booksaver.domain.check_result import CheckOutcome, CheckResult
 from booksaver.domain.meal_plan import MealPlan
 from booksaver.domain.mobile_web import GeniusEvidence, PriceSourceProvenance
 from booksaver.domain.models import Booking
-from booksaver.domain.savings import RejectionReason, SavingsOpportunity, detect_savings
+from booksaver.domain.savings import (
+    MINIMUM_SAVING,
+    RejectionReason,
+    SavingsOpportunity,
+    detect_savings,
+)
 from booksaver.domain.session import SessionMode
+from booksaver.domain.value_objects import Money
 
 from .ports import BookingRepository, Notifier, SavingsRepository
 
@@ -37,6 +49,7 @@ def render_alert(
     offer_meal_plan: MealPlan = MealPlan.UNKNOWN,
     offer_room: str | None = None,
     offer_room_better: bool = False,
+    car_quote: CarQuote | None = None,
 ) -> tuple[str, str]:
     """Subject + body shared by all channels (US-009 core facts).
 
@@ -49,7 +62,7 @@ def render_alert(
     if booking.car_facts is not None:
         return _render_car_alert(
             opportunity, booking, booking.car_facts, session_mode, price_source,
-            offer_room, offer_room_better,
+            offer_room, offer_room_better, car_quote,
         )
     saved = opportunity.amount_saved
     subject = (
@@ -107,6 +120,39 @@ def render_alert(
     return subject, body
 
 
+def _deal_price_line(total: Money, quote: CarQuote | None) -> str:
+    approx = "approx. " if quote and quote.approximate else ""
+    line = f"Mobile web deal price: {approx}{total.amount} {total.currency}"
+    if quote and quote.reward_applied:
+        line += " (Booking reward included)"
+    return line + "\nThe app or checkout may show a different final price."
+
+
+def _render_terminal_alert(booking: Booking, option: CarAlternative) -> tuple[str, str]:
+    facts = booking.car_facts
+    assert facts is not None
+    terms = option.quote.terms
+    baseline = booking.baseline_price
+    difference = baseline.amount - option.total.amount
+    subject = f"BookSaver: {facts.supplier} terminal alternative — check the desk"
+    body = (
+        f"Terminal alternative for your {facts.supplier} rental. "
+        "The desk may differ from your reservation.\n\n"
+        f"Car offered: {option.label}\n"
+        f"Booked pick-up: {facts.pick_up.name}\n"
+        f"Offered pick-up: {terms.pick_up_name} · {facts.pick_up_at:%d %b %Y, %H:%M}\n"
+        f"Booked return: {facts.drop_off.name}\n"
+        f"Offered return: {terms.drop_off_name} · {facts.drop_off_at:%d %b %Y, %H:%M}\n\n"
+        f"You paid: {baseline.amount} {baseline.currency}\n"
+        f"Potential difference: {difference} {baseline.currency} less\n"
+        f"{_deal_price_line(option.total, option.quote)}\n"
+        "Checked while signed in to your Booking.com account.\n\n"
+        "Free cancellation and unlimited mileage. Verify the terminal, transfer time and "
+        "final price in Booking.com. This option is separate from confirmed savings."
+    )
+    return subject, body
+
+
 def _render_car_alert(
     opportunity: SavingsOpportunity,
     booking: Booking,
@@ -115,6 +161,7 @@ def _render_car_alert(
     price_source: PriceSourceProvenance | None,
     offer_car: str | None,
     offer_car_better: bool,
+    car_quote: CarQuote | None,
 ) -> tuple[str, str]:
     """A car rental's alert: supplier, car, times and terms; no rooms, meals or links."""
     saved = opportunity.amount_saved
@@ -122,14 +169,14 @@ def _render_car_alert(
         f"BookSaver: save {saved.amount} {saved.currency} "
         f"({opportunity.percent_saved}%) on your {facts.supplier} car rental"
     )
-    live = f"Live price   : {opportunity.live_price.amount} {opportunity.live_price.currency}"
+    live = _deal_price_line(opportunity.live_price, car_quote)
     if session_mode is SessionMode.LOGGED_OUT:
         live += "  (public rate — member deals may be cheaper)"
     if price_source is not None:
         live += "\nChecked as   : signed in to your Booking.com account"
         if price_source.genius_evidence is GeniusEvidence.APPLIED_OR_PRESENT:
             live += "\nGenius       : Genius prices were shown"
-    kind = "a better car" if offer_car_better else "same class, named differently"
+    kind = "a better car" if offer_car_better else "same class"
     offer = f"Car (offer)  : {offer_car} ({kind})\n" if offer_car else ""
     def at(moment: datetime, depot: CarDepot) -> str:
         place = f"{depot.name} ({depot.desk})" if depot.desk else depot.name
@@ -187,19 +234,27 @@ class NotificationDispatcher:
         offer_meal_plan: MealPlan = MealPlan.UNKNOWN,
         offer_room: str | None = None,
         offer_room_better: bool = False,
+        car_quote: CarQuote | None = None,
     ) -> list[ChannelOutcome]:
+        subject, body = render_alert(
+            opportunity, booking, session_mode, price_source, offer_meal_plan,
+            offer_room, offer_room_better, car_quote,
+        )
+        return self._send(booking, subject, body)
+
+    def dispatch_alternative(
+        self, booking: Booking, option: CarAlternative,
+    ) -> list[ChannelOutcome]:
+        return self._send(booking, *_render_terminal_alert(booking, option))
+
+    def _send(self, booking: Booking, subject: str, body: str) -> list[ChannelOutcome]:
         notifiers = self._resolver(booking) if self._resolver is not None else self._notifiers
         if not notifiers:
             logger.warning(
-                "Savings found for %s but no notification channels are configured/resolved",
-                booking.booking_id,
+                "No notification channels are configured/resolved for %s", booking.booking_id,
             )
             return []
 
-        subject, body = render_alert(
-            opportunity, booking, session_mode, price_source, offer_meal_plan,
-            offer_room, offer_room_better,
-        )
         outcomes: list[ChannelOutcome] = []
         for notifier in notifiers:
             try:
@@ -212,6 +267,22 @@ class NotificationDispatcher:
                     ChannelOutcome(channel=notifier.channel_name, ok=False, error=str(exc))
                 )
         return outcomes
+
+
+def qualifying_alternatives(
+    booking: Booking, result: CheckResult,
+) -> tuple[CarAlternative, ...]:
+    """Compare each distinct verified option with the booking, independently of strict savings."""
+    facts = booking.car_facts
+    if facts is None or result.booking_id != booking.booking_id:
+        return ()
+    baseline = booking.baseline_price
+    return tuple(
+        option for option in dict.fromkeys(result.car_alternatives)
+        if option.total.currency == baseline.currency
+        and baseline.amount - option.total.amount >= MINIMUM_SAVING
+        and is_terminal_alternative(facts, option.quote.terms)
+    )
 
 
 class SavingsPipeline:
@@ -229,12 +300,17 @@ class SavingsPipeline:
         """Evaluate successful check results; persist + notify validated opportunities."""
         opportunities: list[SavingsOpportunity] = []
         for result in results:
-            if result.outcome is not CheckOutcome.SUCCESS:
+            if result.outcome is not CheckOutcome.SUCCESS and not result.car_alternatives:
                 continue
             booking = self._bookings.get_by_id(result.booking_id)
             if booking is None:
                 logger.warning("Check %s references unknown booking %s",
                                result.check_id, result.booking_id)
+                continue
+
+            for option in qualifying_alternatives(booking, result):
+                self._dispatcher.dispatch_alternative(booking, option)
+            if result.outcome is not CheckOutcome.SUCCESS:
                 continue
 
             detection = detect_savings(booking, result)
@@ -261,6 +337,7 @@ class SavingsPipeline:
                 result.offer_meal_plan,
                 result.offer_room,
                 result.offer_room_better,
+                result.car_quote,
             )
             if any(o.ok for o in outcomes):
                 self._savings.mark_notified(detection.opportunity_id, datetime.now(UTC))

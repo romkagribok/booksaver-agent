@@ -6,8 +6,12 @@ from collections.abc import Callable, Sequence
 
 from booksaver.application.browser_executor import PriceExecutionOutcome
 from booksaver.domain.browser_executor import observed_offer_rejection_reasons
+from booksaver.domain.car_rental import CarDecision, is_terminal_alternative
+from booksaver.domain.car_terminal import terminal_code
 from booksaver.domain.models import Booking
 from booksaver.domain.offer import OfferCandidate, OfferSelection
+from booksaver.domain.savings import MINIMUM_SAVING
+from booksaver.domain.value_objects import Money
 
 MAX_DIAGNOSTIC_OFFERS = 20
 # Lexical hints only. Never infer absence, synonyms, or room equivalence from these words.
@@ -27,6 +31,38 @@ def _room_hints(label: str) -> dict[str, object]:
     }
 
 
+_CAR_CODES = frozenset("""
+    exact terminal different same better low_confidence disagree neither class_limit
+    currency free_cancellation mileage transmission supplier pick_up_depot drop_off_depot
+    desk_type pick_up_time drop_off_time inclusions payment car card_depot price terms
+    blocked signed_out bot_wall unparsed filtered plausible deal_limit class_rejected
+    unread rejected alternative equivalent
+""".split())
+
+
+def _car_decision(item: CarDecision) -> dict[str, object]:
+    """Project only bounded amounts, terminal numbers and code-owned categories."""
+    def code(value: str | None) -> str | None:
+        return value if value in _CAR_CODES else None
+
+    def terminal(value: str | None) -> str | None:
+        return value if value and re.fullmatch(r"T[1-9][0-9]?", value) else None
+
+    def amount(value: Money | None) -> str | None:
+        if value is None or not re.fullmatch(r"[0-9]{1,7}(?:[.][0-9]{1,2})?", str(value.amount)):
+            return None
+        return f"{value.amount} {value.currency}"
+
+    return {
+        "card": amount(item.price), "depot": code(item.depot),
+        "pickup_terminal": terminal(item.pickup_terminal),
+        "return_terminal": terminal(item.return_terminal),
+        "class": code(item.class_verdict), "outcome": code(item.outcome),
+        "reasons": [code(reason) for reason in item.reasons[:12]],
+        "total": amount(item.total), "reward_applied": item.reward_applied,
+    }
+
+
 def price_validation_diagnostics(
     booking: Booking,
     outcome: PriceExecutionOutcome,
@@ -34,7 +70,7 @@ def price_validation_diagnostics(
     selection: OfferSelection | None,
     normalize_room: Callable[[str], str],
 ) -> dict[str, object]:
-    """Project only closed codes, booleans, counts, and allowlisted vocabulary."""
+    """Project closed codes, bounded car amounts, booleans, counts, and allowlisted vocabulary."""
     booked = " ".join(booking.room_type.label.casefold().split())
     offers = outcome.result.offers
     records: list[dict[str, object]] = []
@@ -61,6 +97,18 @@ def price_validation_diagnostics(
             "room_comparison": "not_evaluated",
             "selection": "not_evaluated",
         }
+        if booking.car_facts is not None and offer.car_quote is not None and not reasons:
+            terms = offer.car_quote.terms
+            if is_terminal_alternative(booking.car_facts, terms):
+                if outcome.validation.accepted and any(
+                    alt.quote == offer.car_quote and alt.total == offer.total
+                    for alt in outcome.validation.alternatives
+                ):
+                    difference = booking.baseline_price.amount - offer.total.amount
+                    record["selection"] = ("terminal_alternative" if difference >= MINIMUM_SAVING
+                                           else "below_minimum")
+                records.append(record)
+                continue
         if not reasons and outcome.validation.accepted and candidate_index < len(candidates):
             candidate = candidates[candidate_index]
             candidate_index += 1
@@ -75,7 +123,7 @@ def price_validation_diagnostics(
                     or ("selected" if selection.chosen is candidate else "eligible_not_selected")
                 )
         records.append(record)
-    return {
+    payload: dict[str, object] = {
         "version": "price-validation-v1",
         "executor_status": outcome.result.status.value,
         "query_or_evidence_rejection": (
@@ -95,3 +143,9 @@ def price_validation_diagnostics(
         "offers": records,
         "omitted_offer_count": max(0, len(offers) - MAX_DIAGNOSTIC_OFFERS),
     }
+    if booking.car_facts is not None:
+        payload["booked_pickup_terminal"] = terminal_code(booking.car_facts.pick_up.name)
+        payload["booked_return_terminal"] = terminal_code(booking.car_facts.drop_off.name)
+        payload["car_cards"] = [_car_decision(d) for d in outcome.result.car_decisions[:60]]
+        payload["terminal_alternative_count"] = len(outcome.validation.alternatives)
+    return payload

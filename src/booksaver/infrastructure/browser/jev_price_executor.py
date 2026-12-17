@@ -17,7 +17,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Coroutine, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
@@ -36,6 +36,7 @@ from booksaver.domain.browser_executor import (
     RedactedProvenance,
     query_identity_rejection,
 )
+from booksaver.domain.car_rental import CarDecision
 from booksaver.domain.mobile_web import MobileWebSettings
 from booksaver.domain.model_policy import UsdAmount
 from booksaver.domain.price_comparison import (
@@ -743,6 +744,7 @@ class JevPriceRuntimeResult:
     observation: TypedObservation | None = None
     safety_violations: frozenset[ExecutorSafetyViolation] = frozenset()
     refreshed_session: bytes | None = field(default=None, repr=False)
+    car_decisions: tuple[CarDecision, ...] = ()
 
 
 class LocalJevPriceRuntime:
@@ -903,11 +905,11 @@ class LocalJevPriceRuntime:
         )
         diagnostics.stage = "done"
         if result.status is PriceExecutionStatus.UNSAFE_ACTION or self._host.dialog_rejected:
-            return self._unsafe(non_allowlisted=True)
+            return replace(self._unsafe(non_allowlisted=True), car_decisions=result.car_decisions)
         if result.status is PriceExecutionStatus.OBSERVED:
             return JevPriceRuntimeResult(
                 result.status, observation=result.observation,
-                refreshed_session=self._refreshed_session,
+                refreshed_session=self._refreshed_session, car_decisions=result.car_decisions,
             )
         return result
 
@@ -1624,6 +1626,7 @@ class JevPriceBrowserExecutor:
                     meter,
                     started,
                     safety_violations=result.safety_violations,
+                    car_decisions=result.car_decisions,
                 )
             refreshed = getattr(result, "refreshed_session", None)
             if refreshed is not None:
@@ -1633,6 +1636,7 @@ class JevPriceBrowserExecutor:
                 PriceExecutionStatus.OBSERVED,
                 query_facts=result.observation.facts,
                 offers=result.observation.offers,
+                car_decisions=result.car_decisions,
                 provenance=RedactedProvenance(
                     source=ObservationSource.JEV_PRICE_SUBMISSION,
                     action_count=usage.total_actions,
@@ -1656,6 +1660,7 @@ class JevPriceBrowserExecutor:
         started: float,
         *,
         safety_violations: frozenset[ExecutorSafetyViolation] = frozenset(),
+        car_decisions: tuple[CarDecision, ...] = (),
     ) -> PriceExecutionResult:
         return PriceExecutionResult(
             status,
@@ -1663,6 +1668,7 @@ class JevPriceBrowserExecutor:
             latency_ms=max(0, round((time.monotonic() - started) * 1_000)),
             fallback_used=False,
             safety_violations=safety_violations,
+            car_decisions=car_decisions,
         )
 
 

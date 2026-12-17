@@ -176,12 +176,15 @@ def test_complete_observation_is_validated_without_equivalence_claim() -> None:
     validation = validate_price_observation(_request(), _result())
     assert validation.accepted
     assert validation.accepted_offers[0].room_label == "Standard Double Room"
+    assert validation.accepted_offers[0].car_quote is None
+    assert validation.alternatives == ()
     assert set(field.name for field in fields(validation.accepted_offers[0])) == {
         "room_label",
         "total",
         "cancellation_text",
         "meal_text",
         "room_match",
+        "car_quote",
     }
 
 

@@ -515,7 +515,7 @@ def register_readonly_commands(
                     f"{versus_paid(result.live_price, booking.baseline_price)}"
                 )
             elif result.failure_reason is not None:
-                detail = failure_text(result.failure_reason)
+                detail = failure_text(result.failure_reason, car=booking.car_facts is not None)
             else:
                 detail = "no price found"
             lines.append(f"{moment(result.checked_at)}: {detail}")

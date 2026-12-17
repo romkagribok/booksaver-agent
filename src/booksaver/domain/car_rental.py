@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .car_terminal import depot_relation
+from .value_objects import Money
+
 PAYMENT_TIMINGS = frozenset({"pay_now", "pay_at_pickup"})
 TRANSMISSIONS = frozenset({"automatic", "manual"})
 
@@ -188,3 +191,54 @@ def car_offer_rejections(booked: CarFacts, offer: CarOffer) -> tuple[str, ...]:
     if offer.payment != booked.payment:
         reasons.append("payment")
     return tuple(reasons)
+
+
+@dataclass(frozen=True, slots=True)
+class CarQuote:
+    """Transient evidence from the deal page, never a persisted booking."""
+
+    terms: CarOffer
+    reward_applied: bool | None
+    approximate: bool
+    charge_currency: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CarAlternative:
+    label: str
+    total: Money
+    quote: CarQuote
+
+
+def is_terminal_alternative(booked: CarFacts, offer: CarOffer) -> bool:
+    """Only depot differences can be relaxed, and never for a shuttle pickup."""
+    reasons = car_offer_rejections(booked, offer)
+    return (
+        bool(reasons)
+        and offer.desk == "terminal"
+        and set(reasons) <= {"pick_up_depot", "drop_off_depot"}
+        and depot_relation(booked.pick_up.name, offer.pick_up_name) != "different"
+        and depot_relation(booked.drop_off.name, offer.drop_off_name) != "different"
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class CarDecision:
+    """One anonymous card in snapshot order. No labels, URLs, page text or model output."""
+
+    price: Money | None = None
+    depot: str | None = None
+    class_verdict: str | None = None
+    reasons: tuple[str, ...] = ()
+    total: Money | None = None
+    reward_applied: bool | None = None
+    pickup_terminal: str | None = None
+    return_terminal: str | None = None
+    outcome: str = "unparsed"
+
+    @property
+    def inconclusive(self) -> bool:
+        """An unread or skipped candidate cannot prove that a strict deal disappeared."""
+        return self.outcome in {"unparsed", "unread", "class_limit", "deal_limit"} or (
+            self.class_verdict in {"disagree", "low_confidence"}
+        )

@@ -6,6 +6,7 @@ from datetime import date, datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from .car_rental import CarAlternative, CarQuote
 from .meal_plan import MealPlan
 from .mobile_web import PriceSourceProvenance
 from .session import SessionMode
@@ -169,6 +170,9 @@ class CheckResult:
     # The chosen offer's room when it is named differently from the booked one, for the alert.
     offer_room: str | None = None
     offer_room_better: bool = False
+    # Per-check alert details only. Alternatives never populate the canonical live price.
+    car_quote: CarQuote | None = None
+    car_alternatives: tuple[CarAlternative, ...] = ()
 
     def __post_init__(self) -> None:
         from .browser_resilience import validate_assisted_diagnoses

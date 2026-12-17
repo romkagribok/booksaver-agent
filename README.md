@@ -27,7 +27,11 @@ updates are on, and bug reports go to the
   TypeSafe's Jev as the only model provider;
 - same-property, dates, occupancy, room-type, currency, and refundability checks;
 - car rental checks: same supplier, desk, local times, transmission, extras and payment timing,
-  unlimited mileage, and the same or a better class;
+  unlimited mileage, and the same or a better class. A separate alert shows each verified
+  same-airport terminal alternative at least five units below the booked price, even when
+  the original desk is cheaper. These alternatives stay out of savings history. The check
+  reads up to three deals from signed-in mobile web. App and checkout totals can differ.
+  The local check trace lists anonymous card prices, decisions, and search limits.
 - local SQLite history, redacted traces, and savings alerts;
 - automatic authenticated-account reservation discovery with visible eligibility reasons;
 - a private Telegram interface with owner-issued, single-use invites and per-user isolation;

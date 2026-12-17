@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from .car_rental import CarQuote
 from .meal_plan import MealPlan
 from .models import Booking
 from .value_objects import Money
@@ -37,6 +38,7 @@ class OfferCandidate:
     meal_plan: MealPlan = MealPlan.UNKNOWN
     # Jev judged this room better than the booked one (ADR-065); the alert says so.
     better_room: bool = False
+    car_quote: CarQuote | None = None
 
     def exact_label_match(self, booking: Booking) -> bool:
         return self.room_label.strip().lower() == booking.room_type.label.strip().lower()

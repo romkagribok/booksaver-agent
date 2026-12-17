@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from booksaver.application.browser_executor import (
@@ -204,6 +205,7 @@ class BookingComSearchMonitor:
                     match_confidence=confidence,
                     meal_plan=MealPlan.parse(offer.meal_text),
                     better_room=not matches_by_name and offer.room_match == "better",
+                    car_quote=offer.car_quote,
                 )
             )
         selection = select_offer(candidates, booking)
@@ -211,6 +213,18 @@ class BookingComSearchMonitor:
             recorder.price_validation(
                 booking, outcome, candidates, selection, _normalized_room_identity,
             )
+        alternatives = outcome.validation.alternatives
+        if not candidates and alternatives:
+            incomplete = any(d.inconclusive for d in outcome.result.car_decisions)
+            result = CheckResult.failure(
+                booking.booking_id, now,
+                FailureReason(
+                    FailureCode.EXTRACTION_FAILED if incomplete
+                    else FailureCode.NO_EQUIVALENT_OFFER,
+                    "Only other terminal options were verified for this rental.",
+                ),
+            )
+            return replace(result, car_alternatives=alternatives)
         if selection.chosen is None:
             return CheckResult.failure(
                 booking.booking_id,
@@ -235,7 +249,7 @@ class BookingComSearchMonitor:
             if facts is not None and facts.genius is True
             else GeniusEvidence.NOT_OBSERVED
         )
-        return self._to_success(
+        result = self._to_success(
             booking,
             selection.chosen,
             (ExtractionMethod.AGENT if outcome.result.fallback_used else ExtractionMethod.LLM),
@@ -244,6 +258,8 @@ class BookingComSearchMonitor:
             session_revision_id=session_revision_id,
             genius_evidence=genius,
         )
+        return replace(result, car_quote=selection.chosen.car_quote,
+                       car_alternatives=alternatives)
 
     @staticmethod
     def _qualified_room_equivalence(

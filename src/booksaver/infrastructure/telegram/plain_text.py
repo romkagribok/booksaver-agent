@@ -76,8 +76,10 @@ def versus_paid(live: Money, paid: Money) -> str:
     return f"{abs(difference)} {paid.currency} {side} what you paid"
 
 
-def failure_text(reason: FailureReason) -> str:
+def failure_text(reason: FailureReason, *, car: bool = False) -> str:
     if reason.code is FailureCode.NO_EQUIVALENT_OFFER:
+        if car:
+            return "no matching rental was verified at the booked desk"
         if "availability" in reason.detail.casefold():
             return "no rooms available for your dates"
         return "no offer matched your room, meals and cancellation terms"
