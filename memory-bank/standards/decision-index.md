@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-12-03T01:02:02Z
-total_decisions: 71
+last_updated: 2026-12-17T15:07:56Z
+total_decisions: 72
 ---
 
 # Decision Index
@@ -17,6 +17,14 @@ Use this to find relevant prior decisions when working on related features.
 ---
 
 ## Decisions
+
+### ADR-072: Report same-airport terminal alternatives separately
+- **Status**: accepted
+- **Date**: 2026-12-17T15:07:56Z
+- **Bolt**: 132-car-offer-coverage
+- **Path**: `bolts/132-car-offer-coverage/adr-072-terminal-alternatives.md`
+- **Summary**: Preserve strict ADR-070 checks and alert separately on every qualifying terminal variation.
+- **Read when**: Changing car discovery, evidence, selection, traces or alerts.
 
 ### ADR-071: The login worker drops stalled requests, and a stuck worker alerts the owner
 - **Status**: accepted

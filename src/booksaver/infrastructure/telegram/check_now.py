@@ -5,15 +5,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from booksaver.application.savings_pipeline import qualifying_alternatives
 from booksaver.daemon.check_coordinator import (
     CheckCoordinator,
     ImmediateAdmission,
     ImmediateCompletion,
     ImmediateCompletionKind,
 )
+from booksaver.domain.car_rental import CarQuote
 from booksaver.domain.check_result import CheckOutcome
 from booksaver.domain.models import Booking
 from booksaver.domain.savings import MINIMUM_SAVING
+from booksaver.domain.value_objects import Money
 from booksaver.infrastructure.persistence.sqlite_store import (
     SqliteBookingRepository,
     SqliteStore,
@@ -30,6 +33,17 @@ Reply = Callable[[int, str], None]
 Send = Callable[[int, str, dict[str, Any] | None], None]
 
 _UNAVAILABLE = "That booking is not available. Choose one of your active bookings."
+
+
+def _quote_text(total: Money, quote: CarQuote | None) -> str:
+    if quote is None:
+        return money(total)
+    text = ("approx. " if quote.approximate else "") + money(total)
+    if quote.charge_currency:
+        text += f" (charged in {quote.charge_currency})"
+    if quote.reward_applied:
+        text += " with Booking reward"
+    return text
 
 
 def register_check_now_command(
@@ -71,19 +85,35 @@ def register_check_now_command(
             return "The live check could not be completed. Please try again later."
         name = completion.property_name or booking.display_name
         paid = booking.baseline_price
+        options = qualifying_alternatives(booking, result)
+        summary = ""
+        if options:
+            lines = [
+                f"{item.quote.terms.pick_up_name} → {item.quote.terms.drop_off_name} "
+                f"· {_quote_text(item.total, item.quote)}" for item in options
+            ]
+            summary = "\nTerminal alternatives on mobile web (check the desk):\n" + "\n".join(lines)
         if result.outcome is CheckOutcome.SUCCESS and result.live_price is not None:
             live = result.live_price
-            text = f"{name}: {money(live)} now, {versus_paid(live, paid)} ({money(paid)})."
+            quote = _quote_text(live, result.car_quote)
+            text = f"{name}: {quote} now, {versus_paid(live, paid)} ({money(paid)})."
             saved = paid.amount - live.amount
             if live.currency == paid.currency and 0 < saved < MINIMUM_SAVING:
                 text += f" That is under the {MINIMUM_SAVING} {paid.currency} alert minimum."
             if result.price_source is not None:
                 text += f"\nChecked while {checked_as(result.price_source)}."
-            return text
+            if booking.car_facts is not None:
+                text += "\nMobile web deal price. App or checkout prices may differ."
+            return text + summary
+        if result.car_alternatives:
+            if summary:
+                summary += "\nApp or checkout prices may differ."
+            return f"{name}: no price verified for the booked desk." + summary
         reason = result.failure_reason
         if reason is None:
             return f"{name}: the check could not finish. The next check will try again."
-        return f"{name}: no price this time; {failure_text(reason)}."
+        detail = failure_text(reason, car=booking.car_facts is not None)
+        return f"{name}: no price this time; {detail}."
 
     def _request(telegram_user_id: int, chat_id: int, booking: Booking) -> str:
         if coordinator is None:

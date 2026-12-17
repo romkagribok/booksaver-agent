@@ -14,7 +14,14 @@ from enum import Enum
 from urllib.parse import urlsplit
 
 from .agent import LLMUsage
-from .car_rental import CarFacts
+from .car_rental import (
+    CarAlternative,
+    CarDecision,
+    CarFacts,
+    CarQuote,
+    car_offer_rejections,
+    is_terminal_alternative,
+)
 from .meal_plan import MAX_MEAL_PLAN_TEXT
 from .model_policy import UsdAmount
 from .value_objects import Money, Occupancy, StayDates
@@ -293,6 +300,7 @@ class ObservedOffer:
     meal_text: str | None = None
     # "same" or "better": the offer's room compared with the booked room (ADR-065); None: neither.
     room_match: str | None = None
+    car_quote: CarQuote | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "room_label", _bounded_text(self.room_label, "room_label"))
@@ -358,6 +366,7 @@ class PriceExecutionResult:
     latency_ms: int = 0
     fallback_used: bool = False
     safety_violations: frozenset[ExecutorSafetyViolation] = frozenset()
+    car_decisions: tuple[CarDecision, ...] = ()
 
     def __post_init__(self) -> None:
         if isinstance(self.latency_ms, bool) or self.latency_ms < 0:
@@ -383,6 +392,7 @@ class ValidatedObservedOffer:
     cancellation_text: str
     meal_text: str | None = None
     room_match: str | None = None
+    car_quote: CarQuote | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -390,9 +400,10 @@ class PriceObservationValidation:
     accepted_offers: tuple[ValidatedObservedOffer, ...] = ()
     rejection: ValidationRejection | None = None
     rejected_offer_count: int = 0
+    alternatives: tuple[CarAlternative, ...] = ()
 
     def __post_init__(self) -> None:
-        if bool(self.accepted_offers) == (self.rejection is not None):
+        if bool(self.accepted_offers or self.alternatives) == (self.rejection is not None):
             raise ValueError("validation must contain accepted offers or one rejection")
         if self.rejected_offer_count < 0:
             raise ValueError("rejected_offer_count cannot be negative")
@@ -551,9 +562,24 @@ def validate_price_observation(
         return PriceObservationValidation(rejection=ValidationRejection.CURRENCY_MISMATCH)
 
     accepted: list[ValidatedObservedOffer] = []
+    alternatives: list[CarAlternative] = []
     rejected = 0
     for offer in result.offers:
         if not observed_offer_rejection_reasons(offer, query.currency):
+            quote = offer.car_quote
+            if query.car_facts is not None:
+                if quote is None or offer.room_match not in {"same", "better"}:
+                    rejected += 1
+                    continue
+                if is_terminal_alternative(query.car_facts, quote.terms):
+                    alternatives.append(CarAlternative(offer.room_label, offer.total, quote))
+                    continue
+                if car_offer_rejections(query.car_facts, quote.terms):
+                    rejected += 1
+                    continue
+            elif quote is not None:
+                rejected += 1
+                continue
             cancellation_text = offer.refundability_text
             assert cancellation_text is not None  # Established by the evidence gates above.
             accepted.append(
@@ -563,15 +589,17 @@ def validate_price_observation(
                     cancellation_text=cancellation_text,
                     meal_text=offer.meal_text,
                     room_match=offer.room_match,
+                    car_quote=quote,
                 )
             )
         else:
             rejected += 1
-    if not accepted:
+    if not accepted and not alternatives:
         return PriceObservationValidation(
             rejection=ValidationRejection.NO_COMPLETE_REFUNDABLE_ALL_IN_OFFER,
             rejected_offer_count=rejected,
         )
     return PriceObservationValidation(
-        accepted_offers=tuple(accepted), rejected_offer_count=rejected
+        accepted_offers=tuple(accepted), rejected_offer_count=rejected,
+        alternatives=tuple(alternatives),
     )

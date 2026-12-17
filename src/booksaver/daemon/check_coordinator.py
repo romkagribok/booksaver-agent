@@ -1513,7 +1513,7 @@ class CheckCoordinator:
                         owner_user_id=user_id,
                         observed_at=result.checked_at,
                         eligible_unblocked=(agentic_outcome.result.status not in blocked_statuses),
-                        valid_observation=agentic_outcome.validation.accepted,
+                        valid_observation=bool(agentic_outcome.validation.accepted_offers),
                         manual_price_correct=None,
                         model_cost=agentic_outcome.result.usage.cost,
                         duration_ms=agentic_outcome.result.latency_ms,

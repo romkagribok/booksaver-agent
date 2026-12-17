@@ -366,3 +366,116 @@ def test_deal_page_is_read_again_until_its_amount_has_rendered():
 
     result, _, _ = run(pages)
     assert result.status is PriceExecutionStatus.OBSERVED and reads["deal"] >= 3
+
+
+def test_deal_limit_reserves_a_slot_for_each_category_and_records_skips():
+    # Three cheaper T2 cards cannot displace the only strict deal.
+    cards = [
+        (DEAL_HREF + str(i), CARD.replace("Test Airport", "Test Airport T2")
+         .replace("€ 260", f"€ {170 + i}")) for i in range(3)
+    ] + [(DEAL_HREF, CARD)]
+
+    def pages(url):
+        if url.startswith(DEAL_HREF):
+            text = DEAL if url == DEAL_HREF else DEAL.replace("Test Airport", "Test Airport T2")
+            return {"text": text, "signIn": False}
+        return search_page(url, cards)
+
+    result, visited, _ = run(pages)
+    assert len(visited) == 4 and visited[1] == DEAL_HREF
+    assert [d.outcome for d in result.car_decisions] == [
+        "alternative", "alternative", "deal_limit", "equivalent",
+    ]
+
+
+def test_class_budget_and_uncertain_choices_are_visible():
+    cards = [
+        (DEAL_HREF + str(i), CARD.replace("Stelvio", f"Model {i}")) for i in range(14)
+    ]
+    decider = Decider(confidence=0.6)
+    result, visited, _ = run(lambda url: search_page(url, cards), decider)
+    assert len(visited) == 1 and decider.calls == 2
+    assert result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+    assert [d.class_verdict for d in result.car_decisions] == [
+        *(["low_confidence"] * 12), "class_limit", "class_limit",
+    ]
+
+
+def test_deal_cannot_erase_or_change_a_card_terminal():
+    for replacement in ("Test Airport", "Test Airport T3", "Other Airport T2"):
+        def pages(url):
+            if url == DEAL_HREF:
+                return {"text": DEAL.replace("Test Airport", replacement), "signIn": False}
+            return search_page(url, [(DEAL_HREF, CARD.replace("Test Airport", "Test Airport T2"))])
+
+        result, _, _ = run(pages)
+        assert result.status is PriceExecutionStatus.UNAVAILABLE
+        assert result.car_decisions[0].outcome == "rejected"
+
+
+def test_deal_only_terminal_is_an_alternative_and_unread_strict_deal_is_inconclusive():
+    def pages(url):
+        if url == DEAL_HREF:
+            return {"text": DEAL.replace("Test Airport", "Test Airport T2"), "signIn": False}
+        if url == DEAL_HREF + "2":
+            return {"text": "Total", "signIn": False}
+        return search_page(url, [(DEAL_HREF, CARD), (DEAL_HREF + "2", CARD)])
+
+    result, _, _ = run(pages)
+    assert result.status is PriceExecutionStatus.OBSERVED
+    assert result.car_decisions[0].outcome == "alternative"
+    assert result.car_decisions[1].inconclusive
+    assert result.car_decisions[1].reasons == ("price",)
+
+
+def test_one_rejected_deal_and_one_unread_deal_do_not_prove_unavailability():
+    def pages(url):
+        if url == DEAL_HREF:
+            return {"text": DEAL.replace("Snow Chains", "GPS"), "signIn": False}
+        if url == DEAL_HREF + "2":
+            return {"text": "Total", "signIn": False}
+        return search_page(url, [(DEAL_HREF, CARD), (DEAL_HREF + "2", CARD)])
+
+    result, _, _ = run(pages)
+    assert result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+
+
+def test_terminal_deal_with_conflicting_terms_is_never_verified():
+    card = parse_car_card(DEAL_HREF, CARD, "EUR")
+    assert card is not None
+    for extra in ("Pay at pick-up", "Manual"):
+        assert parse_deal_page(DEAL + "\n" + extra, card, "EUR") is None
+
+
+def test_lost_authentication_or_bot_wall_discards_offers_and_preserves_diagnostics():
+    for page, status in [
+        ({"signIn": True}, PriceExecutionStatus.SIGNED_OUT),
+        ({"title": "Human Verification"}, PriceExecutionStatus.BOT_WALL),
+    ]:
+        def pages(url):
+            if url == DEAL_HREF:
+                return {"text": DEAL, "signIn": False}
+            if url == DEAL_HREF + "2":
+                return page
+            return search_page(url, [(DEAL_HREF, CARD), (DEAL_HREF + "2", CARD)])
+
+        result, _, _ = run(pages)
+        assert result.status is status and result.observation is None
+        assert len(result.car_decisions) == 2
+
+
+def test_booked_class_is_considered_even_after_twelve_cheaper_labels():
+    cheap = [(DEAL_HREF + str(i), CARD.replace("Stelvio", f"Other {i}")) for i in range(12)]
+    booked = CARD.replace("SUV", "Premium").replace("Stelvio 4x4", "Stelvio")
+    cards = cheap + [(DEAL_HREF, booked.replace("€ 260", "€ 270"))]
+    result, _, _ = run(lambda url: search_page(url, cards), Decider(answer="neither"))
+    assert result.car_decisions[-1].class_verdict == "neither"
+    assert result.car_decisions[-2].class_verdict == "class_limit"
+
+
+def test_negative_cancellation_copy_is_not_positive_evidence():
+    card = parse_car_card(DEAL_HREF, CARD, "EUR")
+    assert card is not None
+    text = DEAL.replace("Free cancellation up to 48 hours before pick-up",
+                        "Free cancellation is not available")
+    assert parse_deal_page(text, card, "EUR") is None
