@@ -183,3 +183,26 @@ def test_unreferenced_historical_cache_records_do_not_limit_active_coverage(
 def test_unreferenced_history_cannot_replace_missing_active_reference(page: Page):
     page.set_content(active_cache_markup(extra_trips=30, missing_active=True))
     assert json.loads(page.evaluate(_READ))['activeRootEvidence'] is None
+
+
+@pytest.mark.parametrize('identity,accepted', [
+    ('12345678-90ab-4cde-8f01-23456789abcd', True),
+    ('12345678-90ab-4cde-8f01-23456789abc', False),
+    ('12345678-90ab-4cde-8f01-23456789abcg', False),
+    ('1234567890ab4cde8f0123456789abcd', False),
+])
+def test_uuid_trip_needs_exact_terminal_cache_and_rendered_identity(page: Page, identity, accepted):
+    from booksaver.infrastructure.browser.inventory_root_coverage import verified_active_trip_urls
+
+    def read_urls(**kwargs):
+        markup = active_cache_markup(**kwargs).replace('100', identity)
+        page.set_content(markup)
+        return verified_active_trip_urls(json.loads(page.evaluate(_READ))['activeRootEvidence'])
+
+    url = f'https://secure.booking.com/mytrips.html?trip_id={identity}'
+    assert read_urls() == ((url,) if accepted else None)
+    assert read_urls(token='another-page') is None
+    assert read_urls(busy=True) is None
+    read_urls()
+    page.locator('a').evaluate("a => a.href = a.href.slice(0, -1) + '0'")
+    assert verified_active_trip_urls(json.loads(page.evaluate(_READ))['activeRootEvidence']) is None

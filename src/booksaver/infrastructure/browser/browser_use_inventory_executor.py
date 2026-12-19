@@ -862,6 +862,10 @@ def _with_car_facts(
     """
     cars = {raw.get("remote_id", ""): raw.get("car_facts", "unknown")
             for raw in parsed if raw.get("product_type") == "car"}
+    # A hotel may share a numeric confirmation with a rental. Never relabel it as a
+    # car or let one product's cancellation proof authorize the other.
+    if any(raw.get("remote_id") in cars and raw.get("product_type") != "car" for raw in parsed):
+        raise ValueError("Ambiguous rental and hotel identity")
     attached: list[ObservedReservation] = []
     for item in reservations:
         if item.remote_id not in cars:

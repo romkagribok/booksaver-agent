@@ -103,6 +103,17 @@ def test_apollo_nodes_are_indexed_by_reservation_id():
     assert apollo_cars_by_id("bad") == {}
 
 
+@pytest.mark.parametrize("status", ["CANCELLED", "CANCELED", "PENDING", None])
+def test_confirmed_page_without_confirmed_apollo_cannot_be_monitored(status):
+    assert parse(apollo=dict(CAR_APOLLO, reservationStatus=status)) is None
+
+
+def test_conflicting_car_statuses_fail_closed():
+    assert parse(CAR_TEXT + "\nCancelled") is None
+    cancelled = dict(CAR_APOLLO, reservationStatus="CANCELLED")
+    assert apollo_cars_by_id([CAR_APOLLO, cancelled, CAR_APOLLO]) == {}
+
+
 def test_car_facts_round_trip_and_validation():
     facts = CarFacts.from_json(parse()["car_facts"])  # type: ignore[index]
     assert CarFacts.from_json(facts.to_json()) == facts

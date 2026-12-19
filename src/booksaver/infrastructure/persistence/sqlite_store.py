@@ -1611,6 +1611,12 @@ class SqliteAccountReservationRepository:
             and observation.lifecycle is ReservationLifecycle.CANCELLED
             and observation.confirmation_id is not None
             and observation.confirmation_id == existing["confirmation_id"]
+            and observation.product_type.value == existing["product_type"]
+            and (
+                observation.product_type is not ProductType.CAR
+                or (observation.property_ref is not None
+                    and observation.property_ref == existing["property_ref"])
+            )
         )
 
     @classmethod
@@ -1901,7 +1907,13 @@ class SqliteAccountReservationRepository:
                 else fill.refund_deadline
             ),
             occupancy=stored_occupancy or fill.occupancy,
-            car_facts=observation.car_facts,
+            car_facts=(
+                CarFacts.from_json(existing["car_facts"])
+                if existing["car_facts"] and cls._trusted_cancellation_matches(
+                    existing, observation, trusted_cancellation,
+                )
+                else observation.car_facts
+            ),
         )
 
     @staticmethod

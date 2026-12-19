@@ -672,7 +672,7 @@ def test_car_card_without_trip_page_facts_is_unresolved_and_not_opened(monkeypat
     assert browser.actions == 2
 
 
-def test_cancelled_car_card_is_neither_opened_nor_counted(monkeypatch):
+def test_cancelled_car_card_conflicting_with_confirmed_apollo_is_not_opened(monkeypatch):
     browser = Browser()
     browser.pages[ROOT] = replace(browser.pages[ROOT], links=(
         reader.RenderedLink(TRIPS[0], "Trip", booking_count=3),
@@ -693,6 +693,67 @@ def test_cancelled_car_card_is_neither_opened_nor_counted(monkeypatch):
     worker.navigate = navigate
     assert asyncio.run(worker.run())
     assert car not in destinations
+    assert all(raw.get("product_type") != "car" for raw in result.reservations)
+    assert result.unresolved and not result.cancelled_confirmation_ids
+
+
+@pytest.mark.parametrize("use_jev", [True, False])
+def test_partial_trip_records_only_the_cancelled_car_booking_number(monkeypatch, use_jev):
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en"
+    browser = _one_trip([(DETAILS[0], "Hotel\nConfirmed"), (car, "Car rental\nCancelled")], 1)
+    add_car_page(browser, car)
+    browser.apollo["123456789"]["reservationStatus"] = "CANCELLED"
+    browser.pages[car] = replace(snapshot(
+        car, text="Your booking is cancelled\nBooking number\n1234567890",
+    ), cancelled_header=True)
+    worker, result = harness(monkeypatch, browser)
+    if use_jev:
+        worker.classify, _ = _jev({"Confirmed": "stay_active", "Cancelled": "other_inactive"})
+    assert asyncio.run(worker.run())
+    assert not result.active_coverage_complete and result.verified_trip_counts == 1
+    assert result.unresolved == 0
+    assert result.cancelled_confirmation_ids == {"1234567890"}
+    (cancelled,) = [r for r in result.reservations if r.get("product_type") == "car"]
+    assert cancelled["scope"] == cancelled["lifecycle"] == "cancelled"
+    assert cancelled["confirmation_id"] == cancelled["remote_id"] == "1234567890"
+    assert cancelled["property_reference"] == car.split("?")[0]
+    assert "booked_total" not in cancelled
+
+
+def test_inactive_class_cannot_cancel_a_car_with_a_confirmed_alias(monkeypatch):
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en"
+    browser = _one_trip([(car, "Confirmed"), (car, "Cancelled")], 1)
+    add_car_page(browser, car)
+    browser.apollo["123456789"]["reservationStatus"] = "CANCELLED"
+    browser.pages[car] = replace(snapshot(
+        car, text="Your booking is cancelled\nBooking number\n1234567890",
+    ), cancelled_header=True)
+    worker, result = harness(monkeypatch, browser)
+    worker.classify, _ = _jev({"Cancelled": "other_inactive"})
+    assert asyncio.run(worker.run())
+    assert not result.reservations and not result.cancelled_confirmation_ids
+    assert not result.active_coverage_complete
+
+
+@pytest.mark.parametrize("header,body", [
+    (False, "Your booking is cancelled\nBooking number\n1234567890"),
+    (True, "Your booking is cancelled\nBooking number\n1234567890\nConfirmed"),
+    (True, "Your booking is cancelled\nBooking number\n1234567890\nBooking number\n222222"),
+    (True, "Your booking is cancelled\nBooking number\n1234567890\nConfirmation number: 222222"),
+    (True, "Your booking is cancelled\nBooking number\nunknown"),
+    (True, "Free cancellation\nBooking number\n1234567890"),
+    (False, CAR_TEXT),
+])
+def test_unverified_cancellation_never_becomes_a_positive_car(monkeypatch, header, body):
+    car = "https://cars.booking.com/my-booking/123456789?preflang=en"
+    browser = _one_trip([(DETAILS[0], "Hotel\nConfirmed"), (car, "Canceled")], 1)
+    add_car_page(browser, car)
+    browser.apollo["123456789"]["reservationStatus"] = "CANCELED"
+    browser.pages[car] = replace(snapshot(car, text=body), cancelled_header=header)
+    worker, result = harness(monkeypatch, browser)
+    assert asyncio.run(worker.run())
+    assert result.unresolved and not result.active_coverage_complete
+    assert not result.cancelled_confirmation_ids
     assert all(raw.get("product_type") != "car" for raw in result.reservations)
 
 

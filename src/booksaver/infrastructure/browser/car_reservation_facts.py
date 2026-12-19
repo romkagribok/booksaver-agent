@@ -40,6 +40,11 @@ APOLLO_CARS_JS = r"""(() => {
 })()"""
 
 _BOOKING_URL = re.compile(r"/my-booking/([0-9]{4,24})")
+_CANCELLED_HEADING = re.compile(
+    r"Your (?:booking|reservation|car rental(?: booking)?) (?:is|has been) cancel(?:led|ed)[.!]?",
+    re.I,
+)
+CANCELLED_CAR_STATUSES = ("CANCELLED", "CANCELED")
 _DEADLINE = re.compile(
     r"(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, ([A-Z][a-z]+ [0-9]{1,2}, [0-9]{4}) · "
     r"[0-9]{1,2}:[0-9]{2} [AP]M"
@@ -56,12 +61,19 @@ def apollo_cars_by_id(nodes: object) -> dict[str, dict[str, Any]]:
     if not isinstance(nodes, list):
         return {}
     indexed: dict[str, dict[str, Any]] = {}
+    conflicting: set[str] = set()
     for node in nodes:
         if not isinstance(node, dict) or not isinstance(node.get("bookingUrl"), str):
             continue
         booking_id = car_booking_id(node["bookingUrl"])
-        if booking_id is not None:
-            indexed[booking_id] = node
+        if booking_id is None or booking_id in conflicting:
+            continue
+        previous = indexed.get(booking_id)
+        if previous and previous.get("reservationStatus") != node.get("reservationStatus"):
+            conflicting.add(booking_id)
+            del indexed[booking_id]
+            continue
+        indexed[booking_id] = node
     return indexed
 
 
@@ -97,18 +109,47 @@ def _inclusions(lines: list[str]) -> tuple[str, ...]:
 
 def parse_car_reservation(
     text: str, apollo: dict[str, Any], *, url: str, observed_at: datetime,
+    cancelled_header: bool = False,
 ) -> dict[str, str] | None:
-    """Return a payload for one confirmed car reservation page, or None when unrecognised.
+    """Read a confirmed rental or a positively identified cancellation (ADR-049/068).
 
     Facts that cannot be read leave ``car_facts`` unknown, so the rental is stored ineligible.
     """
     booking_id = car_booking_id(url)
     lines = _lines(text)
-    if (booking_id is None or lines.count("Your car rental booking") != 1
-            or "Confirmed" not in lines):
+    if booking_id is None:
         return None
     number = _after(lines, "Booking number")
     if number is None or not re.fullmatch(r"[0-9]{6,20}", number):
+        return None
+    status = apollo.get("reservationStatus")
+    headings = sum(bool(_CANCELLED_HEADING.fullmatch(line)) for line in lines)
+    reference = f"https://cars.booking.com/my-booking/{booking_id}"
+    if cancelled_header or headings:
+        identity_labels = [
+            line for line in lines
+            if line.partition(":")[0].strip().casefold() in {
+                "booking number", "confirmation number",
+            }
+        ]
+        if (not cancelled_header or headings != 1 or status not in CANCELLED_CAR_STATUSES
+                or identity_labels != ["Booking number"]
+                or any(line.casefold().rstrip(".!") in {
+                    "confirmed", "upcoming", "in progress", "completed",
+                    "your booking is confirmed", "your reservation is confirmed",
+                    "your car rental is confirmed", "your car rental booking is confirmed",
+                } for line in lines)):
+            return None
+        # The route id and the visible booking number are different identifiers.
+        # Do not replace saved terms with values from a cancelled reservation.
+        return {
+            "remote_id": number, "confirmation_id": number, "identity_evidence": "complete",
+            "completeness": "incomplete", "scope": "cancelled", "lifecycle": "cancelled",
+            "product_type": "car", "property_reference": reference,
+        }
+    if (status != "CONFIRMED" or lines.count("Your car rental booking") != 1
+            or "Confirmed" not in lines
+            or any(line.casefold().rstrip(".!") in {"cancelled", "canceled"} for line in lines)):
         return None
     raw_price, raw_product = apollo.get("price"), apollo.get("product")
     price: dict[str, Any] = raw_price if isinstance(raw_price, dict) else {}
@@ -118,7 +159,7 @@ def parse_car_reservation(
         "completeness": "incomplete", "scope": "unknown", "lifecycle": "unknown",
         "product_type": "car", "car_facts": "unknown",
         "property_name": str(product.get("supplier") or "unknown"),
-        "property_reference": f"https://cars.booking.com/my-booking/{booking_id}",
+        "property_reference": reference,
         "room_type": str(product.get("carClass") or "unknown"),
     }
     try:

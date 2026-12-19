@@ -334,6 +334,7 @@ def register_readonly_commands(
             )
 
         entries: list[str] = []
+        saved_entries: list[str] = []
         for reservation in reservations:
             item = reservation.observation
             name = item.property_name or item.confirmation_id or "Reservation"
@@ -348,6 +349,8 @@ def register_readonly_commands(
                 else "total unavailable"
             )
             unverified = is_unverified(reservation)
+            destination = saved_entries if unverified else entries
+            lifecycle = "" if unverified else f" · {item.lifecycle.value}"
             if unverified:
                 eligibility = "Saved — not verified in this refresh."
                 if reservation.eligibility.is_eligible:
@@ -368,19 +371,19 @@ def register_readonly_commands(
             if item.car_facts is not None:
                 # A car rental: supplier and car instead of a property, times instead of meals.
                 details = "".join(f"  {line}\n" for line in car_rental(item.car_facts))
-                entries.append(
+                destination.append(
                     f"{item.car_facts.label}\n"
                     f"  Confirmation: {item.confirmation_id or 'unavailable'}\n"
                     f"{details}"
-                    f"  {total} · {item.lifecycle.value}\n"
+                    f"  {total}{lifecycle}\n"
                     f"{cancellation}"
                     f"  {eligibility}"
                 )
                 continue
-            entries.append(
+            destination.append(
                 f"{name}\n"
                 f"  Confirmation: {item.confirmation_id or 'unavailable'}\n"
-                f"  {dates} · {total} · {item.lifecycle.value}\n"
+                f"  {dates} · {total}{lifecycle}\n"
                 f"  Meals: {item.meal_plan.label}\n"
                 f"{cancellation}"
                 f"  {eligibility}"
@@ -388,11 +391,19 @@ def register_readonly_commands(
 
         messages: list[str] = []
         current = header
-        for entry in entries:
-            candidate = f"{current}\n\n{entry}"
+        saved_header = "Saved reservations not verified in this refresh"
+        for index, entry in enumerate(entries + saved_entries):
+            heading = ""
+            if index == len(entries) and report and report.accepted_positive_observations:
+                heading = f"{saved_header}\n\n"
+            candidate = f"{current}\n\n{heading}{entry}"
             if len(candidate) > 3800 and current != header:
                 messages.append(current)
-                current = f"More future Booking.com reservations:\n\n{entry}"
+                continuation = (
+                    saved_header if index >= len(entries)
+                    else "More future Booking.com reservations:"
+                )
+                current = f"{continuation}\n\n{entry}"
             else:
                 current = candidate
         messages.append(current)
