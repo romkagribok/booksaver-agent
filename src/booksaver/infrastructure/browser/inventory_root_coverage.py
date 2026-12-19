@@ -14,6 +14,9 @@ from .inventory_traversal import inventory_page_kind
 
 _MAX_TRIPS = 25
 _MAX_STORE_RECORDS = 101
+# Shared by the page projection and the independent Python verifier. Keep the
+# original spelling for exact comparison with the cached id and rendered link.
+TRIP_REFERENCE = r"Trip:(?:[0-9]{1,30}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -102,7 +105,7 @@ def _verified_active_trip_urls(evidence: object) -> tuple[str, ...] | None:
         if not isinstance(ref, dict) or set(ref) != {"__ref"}:
             return None
         name = ref["__ref"]
-        if not isinstance(name, str) or not re.fullmatch(r"Trip:[0-9]{1,30}", name):
+        if not isinstance(name, str) or not re.fullmatch(TRIP_REFERENCE, name):
             return None
         identity = name[5:]
         trip = store.get(name)

@@ -654,6 +654,7 @@ def test_partial_refresh_distinguishes_verified_rows_from_saved_unseen_rows(
     assert "Price checks available" in fresh
     assert "not verified" not in fresh
     assert "Saved — not verified in this refresh" in saved
+    assert "· upcoming" not in saved
     assert "Price checks need a fresh confirmation" in saved
     assert "Price checks available" not in saved
 
@@ -1238,7 +1239,8 @@ def test_savings_name_the_hotel_and_stay_without_ids(tmp_path: Path) -> None:
     assert "9aa082ff" not in text
 
 
-def test_bookings_shows_a_car_rental_in_car_words(tmp_path: Path) -> None:
+@pytest.mark.parametrize("partial", [False, True])
+def test_bookings_shows_a_car_rental_in_car_words(tmp_path: Path, partial: bool) -> None:
     from booksaver.domain.account_sync import (
         AccountReservation,
         EligibilityDecision,
@@ -1262,15 +1264,23 @@ def test_bookings_shows_a_car_rental_in_car_words(tmp_path: Path) -> None:
     eligible = row(car_observation(), EligibilityDecision(EligibilityStatus.ELIGIBLE, ()))
     unread = row(car_observation(car_facts=None, confirmation_id="999"), EligibilityDecision(
         EligibilityStatus.INELIGIBLE, (EligibilityReason.MISSING_CAR_FACTS,)))
+    rows = (eligible, unread)
+    if partial:
+        stale = replace(eligible, last_sync_run_id="earlier", observation=car_observation(
+            confirmation_id="88888888"))
+        cancelled = replace(eligible, observation=car_observation(
+            confirmation_id="77777777", lifecycle=ReservationLifecycle.CANCELLED))
+        rows = (stale, cancelled, *rows)
     router = CommandRouter()
     sent: list[str] = []
 
     class Coordinator:
         def request_inventory(self, _user_id, callback):
             callback(InventoryCompletion(SynchronizationReport(
-                run_id="run", completeness=InventoryCompleteness.COMPLETE,
+                run_id="run", completeness=(InventoryCompleteness.INCOMPLETE if partial
+                                            else InventoryCompleteness.COMPLETE),
                 discovered=2, eligible=1, ineligible=1,
-            ), (eligible, unread)))
+            ), rows))
             return ImmediateAdmission.ACCEPTED
 
     register_readonly_commands(
@@ -1286,3 +1296,10 @@ def test_bookings_shows_a_car_rental_in_car_words(tmp_path: Path) -> None:
     assert "281.95 EUR" in car and "Free cancellation until 25 Jan 2027" in car
     assert "Meals" not in car and "room" not in car.casefold()
     assert "Can't check prices: car rental details unavailable" in text
+    if partial:
+        assert "77777777" not in text
+        verified, saved = text.split("Saved reservations not verified in this refresh")
+        assert "1234567890" in verified and "· upcoming" in verified
+        assert "88888888" in saved and "· upcoming" not in saved
+        assert "Price checks need a fresh confirmation" in saved
+        assert "Price checks available" not in saved

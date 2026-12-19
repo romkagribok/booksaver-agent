@@ -101,6 +101,66 @@ def _bookings_shape(conn: sqlite3.Connection) -> list[tuple[object, ...]]:
     return [tuple(r)[1:] for r in conn.execute("PRAGMA table_info(bookings)")]
 
 
+def _partial_car_cancellation(user_id: int, ref: str | None = CAR_REF) -> InventoryDiscoveryResult:
+    cancellation = ReservationObservation(
+        remote_id="1234567890", confirmation_id="1234567890", observed_at=NOW,
+        property_ref=ref, product_type=ProductType.CAR,
+        lifecycle=ReservationLifecycle.CANCELLED, extraction_method="agentic_inventory",
+    )
+    return InventoryDiscoveryResult(
+        (cancellation,), InventoryCompleteness.INCOMPLETE,
+        reconciliation_user_id=user_id,
+        trusted_cancelled_confirmation_ids=frozenset({"1234567890"}),
+    )
+
+
+@pytest.mark.parametrize("saved,ref", [
+    (replace(_hotel(), remote_id="1234567890", confirmation_id="1234567890"), CAR_REF),
+    (_car(), "https://cars.booking.com/my-booking/87654321"),
+    (_car(), None),
+])
+def test_car_cancellation_cannot_cross_products_or_routes(
+    tmp_path: Path, saved: ReservationObservation, ref: str | None,
+) -> None:
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        user_id = SqliteUserRepository(store).get_owner().user_id
+        repo = SqliteAccountReservationRepository(store)
+        _reconcile(repo, user_id, "first", saved)
+        before = repo.list_for_user(user_id)
+        report = repo.reconcile(
+            user_id=user_id, run_id="partial", trigger=SynchronizationTrigger.BOOKINGS,
+            session_revision="session-1", observed_at=NOW,
+            result=_partial_car_cancellation(user_id, ref),
+        )
+        assert report.completeness is InventoryCompleteness.FAILED
+        assert repo.list_for_user(user_id) == before
+        assert len(SqliteBookingRepository(store).list_active_for_user(user_id)) == 1
+
+
+def test_partial_cancellation_archives_only_the_exact_car_and_keeps_history(tmp_path: Path) -> None:
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        user_id = SqliteUserRepository(store).get_owner().user_id
+        repo = SqliteAccountReservationRepository(store)
+        replacement = _car(remote_id="car-remote-2", confirmation_id="9999999999",
+                           property_ref="https://cars.booking.com/my-booking/87654321")
+        _reconcile(repo, user_id, "first", _car(), replacement)
+        repo.reconcile(
+            user_id=user_id, run_id="partial", trigger=SynchronizationTrigger.BOOKINGS,
+            session_revision="session-1", observed_at=NOW,
+            result=_partial_car_cancellation(user_id),
+        )
+        rows = {r.observation.confirmation_id: r for r in repo.list_for_user(user_id)}
+        cancelled = rows["1234567890"]
+        assert cancelled.observation.lifecycle is ReservationLifecycle.CANCELLED
+        assert EligibilityReason.CANCELLED in cancelled.eligibility.reasons
+        assert cancelled.observation.booked_total == _car().booked_total
+        assert cancelled.observation.car_facts == FACTS
+        assert rows["9999999999"].last_sync_run_id == "first"
+        assert rows["9999999999"].observation.lifecycle is ReservationLifecycle.UPCOMING
+        (active,) = SqliteBookingRepository(store).list_active_for_user(user_id)
+        assert active.booking_id == rows["9999999999"].monitoring_booking_id
+
+
 def test_eligible_car_becomes_a_car_booking_with_round_tripping_facts(tmp_path: Path) -> None:
     with SqliteStore(tmp_path / "booksaver.db") as store:
         user = SqliteUserRepository(store).get_owner()

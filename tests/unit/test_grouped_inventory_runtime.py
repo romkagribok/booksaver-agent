@@ -11,22 +11,30 @@ import pytest
 
 import booksaver.infrastructure.browser.browser_use_inventory_executor as adapter
 from booksaver.application.browser_executor import ExecutionMeter, InMemorySessionLeaseBroker
+from booksaver.application.inventory_executor import InventoryObservationValidator
+from booksaver.domain.account_sync import InventoryCompleteness, ReservationLifecycle
 from booksaver.domain.browser_executor import (
     EvidenceCompleteness,
     ExecutionLimits,
     ExecutorSafetyViolation,
+    ObservationSource,
+    RedactedProvenance,
 )
 from booksaver.domain.inventory_executor import (
     InventoryExecutionRequest,
+    InventoryExecutionResult,
     InventoryExecutionStatus,
     InventoryScope,
     ObservedReservation,
     inventory_session_subject,
 )
 from booksaver.domain.meal_plan import MealPlan
+from booksaver.domain.value_objects import ProductType
 from booksaver.infrastructure.browser.browser_use_runtime import BrowserUseSessionStatus
+from booksaver.infrastructure.browser.car_reservation_facts import parse_car_reservation
 from booksaver.infrastructure.browser.inventory_confirmation_facts import parse_confirmation_facts
 from booksaver.infrastructure.browser.inventory_link_resolution import ResolvedInventoryLink
+from tests.unit.car_fixtures import CAR_APOLLO, CAR_URL
 
 ROOT = "https://secure.booking.com/mytrips.html"
 DETAIL = "https://secure.booking.com/confirmation.en-us.html?auth_key=synthetic"
@@ -770,6 +778,44 @@ def test_code_proven_empty_list_reaches_authenticated_observed_result(monkeypatc
     assert result.active_coverage.active_confirmation_ids == frozenset()
     assert result.reservations == ()
     assert result.scopes[0].explicit_empty
+
+
+@pytest.mark.parametrize("hotel_collision", [False, True])
+def test_car_cancellation_is_product_bound_without_absence_authority(monkeypatch, hotel_collision):
+    h = Harness(monkeypatch)
+    h.payload = parse_car_reservation(
+        "Your car rental booking has been canceled.\nBooking number\n1234567890",
+        dict(CAR_APOLLO, reservationStatus="CANCELED"), url=CAR_URL,
+        observed_at=datetime.now(UTC), cancelled_header=True,
+    )
+    assert h.payload is not None
+
+    async def plan(reader):
+        reader.result.cancelled_confirmation_ids.add(h.payload["confirmation_id"])
+        if hotel_collision:
+            reader.result.reservations.append(parsed_facts())
+
+    h.plan = plan
+    result = h.run()
+    if hotel_collision:
+        assert result.status is InventoryExecutionStatus.VALIDATION_FAILURE
+        assert not result.reservations and not result.trusted_cancellations
+        return
+    assert result.status is InventoryExecutionStatus.OBSERVED
+    execution = InventoryExecutionResult(
+        status=result.status, authenticated=True, scopes=result.scopes,
+        reservations=result.reservations, trusted_cancellations=result.trusted_cancellations,
+        active_coverage=result.active_coverage,
+        provenance=RedactedProvenance(ObservationSource.FAKE, 0, 1),
+    )
+    validated = InventoryObservationValidator().validate(h.request, execution).to_discovery_result()
+    assert validated.completeness is InventoryCompleteness.INCOMPLETE
+    assert validated.reconciliation_user_id == h.request.owner_user_id
+    assert validated.trusted_cancelled_confirmation_ids == {"1234567890"}
+    (item,) = validated.observations
+    assert item.lifecycle is ReservationLifecycle.CANCELLED
+    assert item.product_type is ProductType.CAR and item.car_facts is None
+    assert item.property_ref == CAR_URL.split("?")[0]
 
 
 def test_final_auth_failure_discards_absence_and_cancellation_authority(monkeypatch):

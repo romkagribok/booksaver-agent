@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from .car_reservation_facts import (
     APOLLO_CARS_JS,
+    CANCELLED_CAR_STATUSES,
     apollo_cars_by_id,
     car_booking_id,
     parse_car_reservation,
@@ -32,7 +33,7 @@ from .inventory_link_resolution import (
     resolve_rendered_confirmation_view,
     resolve_rendered_inventory_link,
 )
-from .inventory_root_coverage import verified_active_trip_urls
+from .inventory_root_coverage import TRIP_REFERENCE, verified_active_trip_urls
 from .inventory_traversal import InventoryTraversal, inventory_page_kind
 
 logger = logging.getLogger(__name__)
@@ -81,9 +82,10 @@ _READ = """(() => {
  };
  const confirmed = exactHeading('Your stay is confirmed');
  const checkin = exactHeading('Check-in');
- const cancelledHeaders = headings.filter(e =>
-   /^Your (?:stay|booking|reservation) (?:is|has been) cancel(?:led|ed)[.!]?$/i
-     .test(e.textContent.trim()));
+ const cancellation = location.hostname === 'cars.booking.com'
+   ? /^Your (?:booking|reservation|car rental(?: booking)?) (?:is|has been) cancel(?:led|ed)[.!]?$/i
+   : /^Your (?:stay|booking|reservation) (?:is|has been) cancel(?:led|ed)[.!]?$/i;
+ const cancelledHeaders = headings.filter(e => cancellation.test(e.textContent.trim()));
  const cancelledHeader = cancelledHeaders.length === 1 && !confirmed;
  const follows = (left, right) => Boolean(left.compareDocumentPosition(right) &
                                         Node.DOCUMENT_POSITION_FOLLOWING);
@@ -121,7 +123,8 @@ _READ = """(() => {
        // Historical cache records do not belong to this Active query. Copy only its
        // bounded references; the verifier independently validates scope and every ref.
        if (Array.isArray(refs) && refs.length <= 25 && refs.every(ref =>
-           typeof ref?.__ref === 'string' && /^Trip:[0-9]{1,30}$/.test(ref.__ref))) {
+           typeof ref?.__ref === 'string' &&
+           /^""" + TRIP_REFERENCE + """$/.test(ref.__ref))) {
          const keys = refs.map(ref => ref.__ref);
          const store = {ROOT_QUERY: {
            __typename: cache.ROOT_QUERY?.__typename,
@@ -440,6 +443,8 @@ class GroupedInventoryReader:
 
     @staticmethod
     def ready(snapshot: InventorySnapshot, *, desktop: bool) -> bool:
+        if inventory_page_kind(snapshot.url) == "car_detail" and snapshot.cancelled_header:
+            return "Booking number" in snapshot.text
         if GroupedInventoryReader.cancelled_facts(snapshot) is not None:
             return True
         if len(snapshot.text) <= 100:
@@ -666,7 +671,7 @@ class GroupedInventoryReader:
             )
             if not details and not (count_verified and nonhotel_count > 0):
                 self.unresolved("empty_trip")
-            cars = self.car_targets(group, classes)
+            cars, inactive_cars = self.car_targets(group, classes)
             # Other positive non-hotel classifications are counted without being opened.
             self.result.nonhotel_skipped += max(nonhotel_count - len(cars), 0)
             for detail in details:
@@ -757,7 +762,9 @@ class GroupedInventoryReader:
                 if not await self.return_to(group.url):
                     self.unresolved("trip_return")
                     return True
-            if cars and not await self.read_cars(group, cars, seen):
+            if (cars or inactive_cars) and not await self.read_cars(
+                group, cars, inactive_cars, seen,
+            ):
                 return True
             final_group = await self.snapshot()
             if final_group is None or self.membership(final_group) != self.membership(group):
@@ -792,50 +799,71 @@ class GroupedInventoryReader:
         )
         return True
 
-    @staticmethod
     def car_targets(
-        group: InventorySnapshot, classes: dict[str, str | None] | None,
-    ) -> list[RenderedLink]:
-        """Confirmed car cards: Jev's ``other_active`` class, or "Confirmed" when unclassified."""
-        unique: dict[str, RenderedLink] = {}
-        for link in group.links:
-            if not _car_booking_link(link.url) or link.url in unique:
+        self, group: InventorySnapshot, classes: dict[str, str | None] | None,
+    ) -> tuple[list[str], list[str]]:
+        """Inactive cards are candidates for detail verification, never active trip counts."""
+        active: list[str] = []
+        inactive: list[str] = []
+        for url, lines in self.cards(group).items():
+            if not _car_booking_link(url):
                 continue
-            lines = {line.strip() for line in link.text.splitlines()}
-            active = (classes.get(link.url) == "other_active" if classes is not None
-                      else "Confirmed" in lines)
-            if active:
-                unique[link.url] = link
-        return list(unique.values())
+            is_active = classes.get(url) == "other_active" if classes is not None else (
+                "Confirmed" in lines
+            )
+            is_inactive = classes.get(url) == "other_inactive" if classes is not None else (
+                "Cancelled" in lines or "Canceled" in lines
+            )
+            # A model class cannot override contradictory status on a rendered alias.
+            if (is_active and _INACTIVE_CARD_STATUSES.intersection(lines)
+                    or is_inactive and _ACTIVE_CARD_STATUSES.intersection(lines)):
+                self.unresolved("conflicting_card_status")
+            elif is_active:
+                active.append(url)
+            elif is_inactive:
+                inactive.append(url)
+        return active, inactive
 
     async def read_cars(
-        self, group: InventorySnapshot, cars: list[RenderedLink], seen: set[str],
+        self, group: InventorySnapshot, cars: list[str], inactive_cars: list[str], seen: set[str],
     ) -> bool:
         """Open each car card in the same tab and parse it by code (ADR-068)."""
         await self.check()
         apollo = await read_apollo_cars(self.session)
         await self.check()
-        for car in cars:
-            key = InventoryTraversal._key(car.url)
+        for url in [*cars, *inactive_cars]:
+            key = InventoryTraversal._key(url)
             if key in seen:
                 continue
             seen.add(key)
-            booking_id = car_booking_id(car.url)
+            booking_id = car_booking_id(url)
             if booking_id not in apollo:
                 self.unresolved("car_apollo")
                 continue
-            if not await self.follow(car.url):
+            node = apollo[booking_id]
+            status = node.get("reservationStatus")
+            inactive = url in inactive_cars
+            if inactive and status == "COMPLETED":
+                continue
+            if (inactive and status not in CANCELLED_CAR_STATUSES
+                    or not inactive and status != "CONFIRMED"):
+                self.unresolved("car_status")
+                continue
+            if not await self.follow(url):
                 self.unresolved("car_navigation")
                 return False
             snapshot = self.last_snapshot
             self.result.details_observed += 1
-            facts = (parse_car_reservation(snapshot.text, apollo[booking_id], url=snapshot.url,
-                                           observed_at=self.observed_at)
+            facts = (parse_car_reservation(snapshot.text, node, url=snapshot.url,
+                                           observed_at=self.observed_at,
+                                           cancelled_header=snapshot.cancelled_header)
                      if snapshot is not None else None)
             if facts is None:
                 self.unresolved("car_facts")
             else:
-                if facts.get("car_facts") == "unknown":
+                if facts.get("lifecycle") == "cancelled":
+                    self.result.cancelled_confirmation_ids.add(facts["confirmation_id"])
+                elif facts.get("car_facts") == "unknown":
                     self.result.unknown_facts["car_facts:unread"] = (
                         self.result.unknown_facts.get("car_facts:unread", 0) + 1)
                 self.result.reservations.append(facts)
