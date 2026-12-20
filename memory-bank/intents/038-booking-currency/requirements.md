@@ -3,7 +3,7 @@ intent: 038-booking-currency
 phase: construction
 status: complete
 created: "2026-11-10T13:26:27Z"
-updated: "2026-11-10T13:26:27Z"
+updated: "2026-12-19T19:23:25Z"
 ---
 
 # Requirements: Bookings are stored and checked in the currency they were made in
@@ -30,13 +30,20 @@ saved currency and reject offers in another currency; the fault is the saved cur
 
 ## Functional Requirements
 
-### FR-1: The booking's currency comes from its amount-only price lines
-- **Description**: The booking's currency is the currency of the price area's lines that are only
+### FR-1: Identify the original currency from the confirmation total
+- **Legacy Price layout** — The booking's currency is the currency of the price area's lines that are only
   an amount ("US$147.78", "€ 102"); a conversion for the guest always has words around it
   ("approx. € 132"). When those lines disagree or are missing, the currency is unknown.
 - **Amendment (2026-11-10T13:39:23Z)**: the first design had Jev state the currency. On staging Jev answered EUR for
   Ayres (0.98) and Park Plaza (0.89), both USD bookings, and two other wordings were no better
   (offline, five real pages). The language-neutral rule above replaces it.
+- **Confirmation layout observed 2026-12-19T19:23:25Z** — Under “Your price summary”, use the
+  “Total” block before “Price information”. An explicit booking-currency total takes priority.
+  Otherwise the “In property currency” line identifies the original price beside the guest's
+  display amount. When there is no secondary label, require a single unambiguous currency among
+  the non-estimated total lines. A conflicting or unreadable original amount leaves the total
+  unverified. Tax rows can help check the size of the total but cannot establish its currency.
+  Exclude cancellation costs and the separate payment ledger from this section.
 - **Acceptance Criteria**: Ayres, Park Plaza, Best Western and Aloft give USD; AIRINN and Kalipè
   give EUR.
 - **Priority**: Must
@@ -44,7 +51,8 @@ saved currency and reject offers in another currency; the fault is the saved cur
 
 ### FR-2: The booked total is in the booking's currency
 - **Description**: When the booking's currency is known, only lines in it are offered to Jev as
-  the total, and a total in another currency never counts. Unknown currency: unchanged behaviour.
+  the total, and a total in another currency never counts. A display estimate cannot qualify.
+  Keep both Jev reads and the largest-amount check within the selected currency.
 - **Acceptance Criteria**: "approx. € 132" next to "US$147.78" is never saved as the total; a
   total in another currency than the agreed one leaves the total unread (saved total kept).
 - **Priority**: Must

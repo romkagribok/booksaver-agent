@@ -1,4 +1,4 @@
-"""Jev reads, code wins where it reads (ADR-060). Shapes from the owner's dad's real pages."""
+"""Jev selects confirmation facts twice and code checks the evidence (ADR-061)."""
 
 from __future__ import annotations
 
@@ -163,6 +163,159 @@ def test_jev_reads_the_total_and_refund_terms() -> None:
     assert reasons == {}
     assert reader.counts == {"read_booked_total": 1, "read_refundability": 1, "read_party": 1}
     assert (facts["adults"], facts["children"], facts["rooms"]) == ("1", "0", "1")
+
+
+@pytest.mark.parametrize(("first", "second", "expected"), [
+    ("m0", "m0", "200"), ("m0", "none", "unknown"), ("m1", "m1", "unknown"),
+])
+def test_price_summary_offers_only_the_total_and_requires_agreement(
+    first: str, second: str, expected: str,
+) -> None:
+    text = "\n".join([
+        "Your room details", "Double room", "Cancellation cost",
+        "Free cancellation within: 4 days 10 hours", "until then: US$0", "after: US$900",
+        "Local time", "Your price summary", "Total", "1 room", "3 nights",
+        "Your stay US$200", "Price information", "Includes taxes", "Room charge", "US$180",
+        "Tax", "US$20", "Payment", "Total", "US$850", "Total paid", "US$800",
+    ])
+    area = ["Your stay US$200", "US$180", "US$20"]
+    assert price_area(confirmation_lines(text)) == area
+    client = _Client({"total": (first, 0.9)}, {"total": (second, 0.9)})
+    reader = _reader(client)
+    facts, reasons = dict(_UNKNOWN), {}
+    asyncio.run(reader(text, facts, reasons))
+    assert len(client.requests) == 2
+    for state, questions in client.requests:
+        assert state["price_area"] == area
+        assert questions["total"]["criteria"] == {
+            "m0": "Your stay US$200", "none": "No line is that total",
+        }
+    assert facts["booked_total"] == expected
+    if expected == "unknown":
+        assert reasons["booked_total"] == "jev_unread"
+    else:
+        assert facts["currency"] == "USD" and facts["booked_total_source"] == "jev"
+        assert facts["all_in"] == "explicit"
+        assert reader.counts["read_booked_total"] == 1
+
+
+@pytest.mark.parametrize(("display", "original", "tax", "currency", "amount"), [
+    ("$220", "€ 203.41", "US$12", "EUR", "203.41"),
+    ("US$220", "€ 203.41", "US$12", "EUR", "203.41"),
+    ("€ 182", "US$203.41", "€ 12", "USD", "203.41"),
+    ("US$1,450", "GBP 1,125.98", "US$72", "GBP", "1125.98"),
+])
+def test_summary_uses_printed_original_total_regardless_of_display_and_tax_currency(
+    display: str, original: str, tax: str, currency: str, amount: str,
+) -> None:
+    printed = f"In property currency: {original}"
+    text = "\n".join([
+        "Cancellation cost", "Penalty € 999", "Your price summary", "Total", display,
+        "Includes taxes and fees", printed, "Price information", "VAT", tax,
+        "Service fee", tax, "Payment", "Total paid", "US$450",
+    ])
+    client = _Client({"total": ("m0", 0.95)})
+    facts, reasons = dict(_UNKNOWN), {}
+    asyncio.run(_reader(client)(text, facts, reasons))
+    assert len(client.requests) == 2
+    for _, questions in client.requests:
+        assert questions["total"]["criteria"] == {"m0": printed, "none": "No line is that total"}
+        assert f"own currency is {currency}" in questions["total"]["instructions"]["question"]
+    assert (facts["currency"], facts["booked_total"]) == (currency, amount)
+    assert facts["booked_total_source"] == "jev" and facts["all_in"] == "explicit"
+    assert "booked_total" not in reasons
+
+
+def test_explicit_booking_currency_takes_priority_over_property_and_display() -> None:
+    text = "\n".join([
+        "Your price summary", "Total", "€ 250", "Includes taxes and fees",
+        "In property currency: CHF 240", "In booking currency: US$268.99",
+        "Price information", "€ 20", "Payment", "Total paid", "€ 250",
+    ])
+    client = _Client({"total": ("m0", 0.95)})
+    facts = dict(_UNKNOWN)
+    asyncio.run(_reader(client)(text, facts, {}))
+    assert client.requests[0][1]["total"]["criteria"] == {
+        "m0": "In booking currency: US$268.99", "none": "No line is that total",
+    }
+    assert (facts["currency"], facts["booked_total"]) == ("USD", "268.99")
+
+
+@pytest.mark.parametrize("labelled", [
+    "In property currency: € 150\nIn property currency: CHF 150",
+    "In property currency: € 150\nIn property currency: € 155",
+    "In property currency: $150",
+    "In property currency: approx. € 150",
+    "In property currency: € 150 or US$160",
+    "In property currency: € 150\nIn booking currency: unavailable",
+    "In booking currency: € 150\nIn original booking currency: CHF 150",
+])
+def test_invalid_original_total_never_falls_back_to_the_display_price(labelled: str) -> None:
+    text = "\n".join([
+        "Your price summary", "Total", "US$160", "Includes taxes and fees", labelled,
+        "Price information", "US$14", "Payment",
+    ])
+    client = _Client({"total": ("m0", 0.95)})
+    facts, reasons = dict(_UNKNOWN), {}
+    asyncio.run(_reader(client)(text, facts, reasons))
+    assert all("total" not in questions for _, questions in client.requests)
+    assert facts["booked_total"] == "unknown"
+    assert reasons["booked_total"] == "price_currency_ambiguous"
+
+
+@pytest.mark.parametrize("candidate", [
+    "Your stay € 110",  # Smaller than the breakdown's largest line
+    "Your stay € 210 or € 230",  # Two amounts on one line
+])
+def test_two_agreed_answers_cannot_prove_an_invalid_summary_total(candidate: str) -> None:
+    text = f"Your price summary\nTotal\n{candidate}\nPrice information\n€ 130\nPayment"
+    facts, reasons = dict(_UNKNOWN), {}
+    reader = _reader(_Client({"total": ("m0", 0.9)}))
+    asyncio.run(reader(text, facts, reasons))
+    assert facts["booked_total"] == "unknown"
+    assert reasons["booked_total"] == "jev_unread"
+
+
+@pytest.mark.parametrize(("section", "reason"), [
+    ("Cancellation cost\n€ 180", "price_heading_missing"),
+    ("Price per night\n€ 180", "price_heading_missing"),
+    ("Price breakdown\nTax € 15", "price_heading_missing"),
+    ("Price\n$180", "price_money_missing"),
+    ("Price\n" + "details\n" * 25 + "€ 180", "price_money_missing"),
+    ("Price\n€ 100\nPrice\n€ 180", "price_area_ambiguous"),
+    ("Your price summary\n€ 100\nYour price summary\n€ 180", "price_area_ambiguous"),
+    ("Your price summary\nPrice information\n€ 12", "price_total_ambiguous"),
+    ("Your price summary\nTotal\n€ 150\nTotal\n€ 90\nPrice information", "price_total_ambiguous"),
+    ("Your price summary\nTotal\n€ 150\nPayment\n€ 90", "price_information_missing"),
+    ("Your price summary\nTotal\nPrice information\n€ 12\nPayment\n€ 90", "price_money_missing"),
+    ("Your price summary\nTotal\n€ 100\nPrice information\n" + "detail\n" * 24 + "€ 500",
+     "price_area_limit"),
+    ("Your price summary\nTotal\napprox. € 130\nPrice information\nUS$20",
+     "price_currency_ambiguous"),
+    ("Your price summary\nTotal\n€ 150\nUS$170\nPrice information\nUS$20",
+     "price_currency_ambiguous"),
+    ("Price\n€ 1.234,56\nTax € 12", "price_amount_ambiguous"),
+    ("Price\nEUR 1 234", "price_amount_ambiguous"),
+    ("Price\nUS$110.444", "price_amount_ambiguous"),
+    ("Price\n€ 179 guest@example.invalid", "price_area_sensitive"),
+    ("Price\n" + "€ 10 " * 80 + "€ 180", "price_area_limit"),
+    ("1 room € 10\nPrice\n" + "€ 15\n" * 24 + "€ 180", "price_area_limit"),
+])
+def test_missing_total_candidates_are_diagnosed_without_guessing(
+    section: str, reason: str,
+) -> None:
+    client = _Client({"refund": ("free_until_date", 0.9), "refund_line": ("r0", 0.9)})
+    reader = _reader(client)
+    facts, reasons = dict(_UNKNOWN), {}
+    asyncio.run(reader("Free cancellation within: 4 days 10 hours\n" + section, facts, reasons))
+    assert len(client.requests) == 2
+    assert all("total" not in questions for _, questions in client.requests)
+    assert "guest@example.invalid" not in repr(client.requests)
+    assert facts["booked_total"] == "unknown"
+    assert facts["refund_deadline"] == "2026-11-07"
+    assert reasons["booked_total"] == reason
+    assert reader.counts[reason] == 1
+    assert "read_booked_total" not in reader.counts
 
 
 def test_a_dated_cost_line_gives_the_exact_deadline() -> None:
