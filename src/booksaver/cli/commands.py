@@ -411,6 +411,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         stop_event=sched.stop_event,
     )
     sched.register("booking_com_check", schedule_dispatcher.run_once)
+    sched.register("booking_com_monitoring_retry", coordinator.run_monitoring_retry)
     sched.register("booking_com_session_maintenance", coordinator.run_session_maintenance)
 
     bot_runner = None

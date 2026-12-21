@@ -1083,6 +1083,8 @@ class LocalBrowserUseInventoryRuntime:
             if datetime.now(UTC) >= request.limits.deadline:
                 self._state.terminal = InventoryExecutionStatus.TIMEOUT
             if (self._host.dialog_rejected or self._state.safety_violations
+                or not isinstance(grouped_target, str) or not grouped_target
+                or session.agent_focus_target_id != grouped_target
                 or len(session.get_page_targets()) != 1):
                 self._state.terminal = InventoryExecutionStatus.UNSAFE_ACTION
                 self._state.safety_violations.add(
@@ -1133,7 +1135,9 @@ class LocalBrowserUseInventoryRuntime:
             await event.event_result(raise_if_any=True, raise_if_none=False)
             await check()
 
-        async def back(parent_url: str | None = None) -> bool:
+        async def back(
+            parent_url: str | None = None, expected_source: str | None = None,
+        ) -> bool:
             await check()
             if parent_url is None:
                 count_action()
@@ -1145,7 +1149,9 @@ class LocalBrowserUseInventoryRuntime:
                     session, observed_parent_url=parent_url,
                 )
                 await check()
-                if history is None:
+                if history is None or (
+                    expected_source is not None and history.source_url != expected_source
+                ):
                     return False
                 source = await session.get_current_page_url()
                 check_state()

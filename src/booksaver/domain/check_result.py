@@ -40,6 +40,8 @@ class FailureCode(Enum):
     STEP_FAILED = "step_failed"
     PROPERTY_NOT_FOUND = "property_not_found"
     NO_EQUIVALENT_OFFER = "no_equivalent_offer"
+    NO_AVAILABILITY = "no_availability"
+    OFFER_UNVERIFIED = "offer_unverified"
     CURRENCY_MISMATCH = "currency_mismatch"
     BOT_WALL = "bot_wall"
     # Agentic-escalation codes (bolt 007, ADR-015/016/017)

@@ -354,7 +354,8 @@ CREATE TABLE IF NOT EXISTS check_history (
     source_session_revision TEXT,
     source_authentication TEXT,
     source_genius_evidence TEXT,
-    source_observed_at    TEXT
+    source_observed_at    TEXT,
+    reservation_revision  INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_check_history_booking
@@ -433,4 +434,42 @@ CREATE TABLE IF NOT EXISTS monitoring_stall_notices (
     user_id     INTEGER NOT NULL,
     reason      TEXT NOT NULL,
     notified_at TEXT NOT NULL
+);
+
+-- v29, ADR-075. Keep admissions separate from results. Interruptions consume
+-- allowance, while skipped work never manufactures a price observation.
+CREATE TABLE IF NOT EXISTS daily_check_counts (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    checks INTEGER NOT NULL CHECK(checks >= 0),
+    PRIMARY KEY(user_id, day)
+);
+CREATE TABLE IF NOT EXISTS monitoring_batches (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    slot_day TEXT NOT NULL,
+    ordinal INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    run_id TEXT,
+    retry_number INTEGER NOT NULL CHECK(retry_number BETWEEN 0 AND 2),
+    retry_at TEXT,
+    UNIQUE(user_id, slot_day, ordinal, retry_number)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_retries
+    ON monitoring_batches(user_id, substr(started_at,1,10), retry_number)
+    WHERE retry_number > 0;
+CREATE INDEX IF NOT EXISTS idx_due_retries ON monitoring_batches(retry_at)
+    WHERE retry_at IS NOT NULL;
+CREATE TABLE IF NOT EXISTS monitoring_outcomes (
+    batch_id INTEGER NOT NULL REFERENCES monitoring_batches(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    reservation_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    booking_id TEXT,
+    check_id TEXT,
+    disposition TEXT NOT NULL,
+    reason TEXT,
+    retryable INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(batch_id, reservation_id)
 );

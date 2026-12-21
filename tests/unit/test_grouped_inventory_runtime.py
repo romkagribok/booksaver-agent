@@ -829,3 +829,30 @@ def test_final_auth_failure_discards_absence_and_cancellation_authority(monkeypa
     assert result.status is InventoryExecutionStatus.SIGNED_OUT
     assert result.active_coverage is None
     assert not result.trusted_cancellations
+
+
+def test_grouped_focus_change_stops_before_returning_buffered_results(monkeypatch):
+    h = Harness(monkeypatch)
+
+    async def plan(reader):
+        h.mutate("focus")
+        await reader.check()
+
+    h.plan = plan
+    result = h.run()
+    assert result.status is InventoryExecutionStatus.UNSAFE_ACTION
+    assert not result.reservations and result.active_coverage is None
+    assert not result.trusted_cancellations
+
+
+def test_history_rejects_source_substitution_before_resolver(monkeypatch):
+    h = Harness(monkeypatch)
+    history_harness(monkeypatch, h)
+    h.session.url = DETAIL
+
+    async def plan(reader):
+        assert not await reader.back(ROOT, DETAIL + "-other")
+
+    h.plan = plan
+    h.run()
+    assert not h.session.back_events and h.meter.snapshot().total_actions == 0

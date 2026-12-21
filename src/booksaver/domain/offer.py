@@ -90,8 +90,8 @@ def _exclusion_for(candidate: OfferCandidate, booking: Booking) -> ExclusionReas
 def select_offer(candidates: list[OfferCandidate], booking: Booking) -> OfferSelection:
     """US-019 selection: cheapest equivalent, still-refundable candidate or nothing.
 
-    Low confidence and unknown refundability are exclusions, never guesses — an
-    empty selection becomes a NO_EQUIVALENT_OFFER check failure upstream.
+    Low confidence and unknown refundability are exclusions, never guesses — the
+    monitor separates missing evidence from a proven mismatch.
     """
     excluded: list[tuple[OfferCandidate, ExclusionReason]] = []
     surviving: list[OfferCandidate] = []

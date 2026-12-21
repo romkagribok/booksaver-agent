@@ -80,7 +80,7 @@ from booksaver.domain.value_objects import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 _SCHEMA_SQL = Path(__file__).parent / "schema.sql"
 _MACHINE_CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 
@@ -166,7 +166,7 @@ _CHECK_HISTORY_COLUMNS = (
 
 # An opportunity is actionable only when its source check is the booking's
 # latest conclusive market observation.  Successful checks establish a price;
-# NO_EQUIVALENT_OFFER establishes that no eligible rate is currently bookable.
+# NO_EQUIVALENT_OFFER and NO_AVAILABILITY both rule out a bookable match.
 # Every other failure is technical or ambiguous and must not erase the last
 # successfully verified saving.
 _CURRENT_OPPORTUNITIES_CTE = """
@@ -190,7 +190,7 @@ WITH current_opportunities AS (
           WHERE newer.booking_id = source.booking_id
             AND (
                 newer.outcome = :success_outcome
-                OR newer.failure_code = :no_equivalent_code
+                OR newer.failure_code IN (:no_equivalent_code, :unavailable_code)
             )
             AND (
                 newer.checked_at > source.checked_at
@@ -214,6 +214,7 @@ WITH current_opportunities AS (
 def _current_opportunity_params(**scope: object) -> dict[str, object]:
     return {
         "success_outcome": CheckOutcome.SUCCESS.value,
+        "unavailable_code": FailureCode.NO_AVAILABILITY.value,
         "no_equivalent_code": FailureCode.NO_EQUIVALENT_OFFER.value,
         **scope,
     }
@@ -802,6 +803,13 @@ def _migrate_v28(conn: sqlite3.Connection) -> None:
     conn.execute("DROP TABLE IF EXISTS price_comparisons")
 
 
+def _migrate_v29(conn: sqlite3.Connection) -> None:
+    """Legacy history cannot prove which reservation revision was checked."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(check_history)")}
+    if columns and "reservation_revision" not in columns:
+        conn.execute("ALTER TABLE check_history ADD COLUMN reservation_revision INTEGER")
+
+
 # v2 -> v3: savings_opportunities is purely additive (CREATE IF NOT EXISTS covers it).
 # v3 -> v4: rebook_sessions + rebook_events, also purely additive.
 # v5 -> v6: check_traces, also purely additive.
@@ -828,6 +836,7 @@ def _migrate_v28(conn: sqlite3.Connection) -> None:
 # v25 -> v26: drop the retired desktop price trial's readings.
 # v26 -> v27: car rentals: bookings.product_type admits 'car' + car_facts (intent 044).
 # v27 -> v28: drop the retired paired Jev comparison tables (intent 026).
+# v28 -> v29: reservation revision on checks and durable monitoring batches (ADR-075).
 _MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     2: _migrate_v2,
     5: _migrate_v5,
@@ -847,6 +856,7 @@ _MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {
     26: _migrate_v26,
     27: _migrate_v27,
     28: _migrate_v28,
+    29: _migrate_v29,
 }
 
 
@@ -2304,8 +2314,11 @@ class SqliteCheckHistoryRepository:
                 refund_raw_text, extracted_property, extracted_room,
                 extracted_check_in, extracted_check_out, failure_code, failure_detail,
                 source_channel, source_device_profile, source_session_revision,
-                source_authentication, source_genius_evidence, source_observed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                source_authentication, source_genius_evidence, source_observed_at,
+                reservation_revision
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                (SELECT snapshot_revision FROM account_reservations WHERE monitoring_booking_id = ?)
+            )
             """,
             (
                 result.check_id,
@@ -2330,9 +2343,17 @@ class SqliteCheckHistoryRepository:
                 result.price_source.authentication.value if result.price_source else None,
                 result.price_source.genius_evidence.value if result.price_source else None,
                 result.price_source.observed_at.isoformat() if result.price_source else None,
+                result.booking_id,
             ),
         )
         self._store.conn.commit()
+
+    def after_id(self, booking_id: str, watermark: int) -> CheckResult | None:
+        row = self._store.conn.execute(
+            "SELECT * FROM check_history WHERE booking_id=? AND id>? ORDER BY id DESC LIMIT 1",
+            (booking_id, watermark),
+        ).fetchone()
+        return self._row_to_result(row) if row is not None else None
 
     def get_recent(self, booking_id: str, limit: int = 10) -> list[CheckResult]:
         rows = self._store.conn.execute(
@@ -2344,13 +2365,15 @@ class SqliteCheckHistoryRepository:
 
     def count_consecutive_failures(self, booking_id: str) -> int:
         rows = self._store.conn.execute(
-            "SELECT outcome FROM check_history WHERE booking_id = ? "
+            "SELECT outcome, failure_code FROM check_history WHERE booking_id = ? "
             "ORDER BY checked_at DESC, id DESC",
             (booking_id,),
         ).fetchall()
         count = 0
         for row in rows:
-            if row["outcome"] != "failure":
+            if row["outcome"] != "failure" or row["failure_code"] in (
+                FailureCode.NO_EQUIVALENT_OFFER.value, FailureCode.NO_AVAILABILITY.value,
+            ):
                 break
             count += 1
         return count
@@ -3110,6 +3133,9 @@ class SqliteUserRepository:
         # Keep this explicit for legacy connections with foreign keys disabled.
         conn.execute("DELETE FROM agentic_inventory_executions WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM monitoring_stall_notices WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM monitoring_outcomes WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM monitoring_batches WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM daily_check_counts WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM booking_sync_runs WHERE user_id = ?", (user_id,))
         # Keep this explicit even though schema v12 also declares ON DELETE
         # CASCADE: purge must remain safe if a legacy connection disabled

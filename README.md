@@ -77,8 +77,17 @@ claims; missing words mean unmentioned, not absent. Raw room labels, page text, 
 refundability prose, and secrets are not added to these diagnostics. This instrumentation does
 not change which offers are accepted or invoke additional models.
 
-Randomized slots are persisted locally, so restarts do not reroll or replay completed work. Send
-`/status` to see your own next planned UTC slot.
+Send `/status` to see your next regular UTC slot. BookSaver tracks results separately for each
+reservation. If one page stalls, it continues with the others when it can verify the same trip.
+After 24 hours without a conclusive check, BookSaver sends a stall notice. A verified price,
+confirmed unavailability or a confirmed lack of matching offers can end a stall. An uncertain
+price leaves the last verified saving and its timestamp unchanged.
+
+BookSaver can retry missed or inconclusive checks in up to two extra batches per user per UTC
+day. The first waits at least two hours and the second at least four. Each retry refreshes
+the account and checks only eligible, unchanged targets. Regular slots take priority. Retries
+share the existing check and Jev spending limits. Regular slots, retry claims and daily check
+counts survive restarts.
 
 TypeSafe's Jev (`BOOKSAVER_TYPESAFE_API_KEY`) is the only model provider and is required for
 price checks and for the reservation-facts part of account syncs. The only `[agent]` setting is

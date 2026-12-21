@@ -210,7 +210,8 @@ class TestSqliteSavingsRepository:
 
     @pytest.mark.parametrize(
         "failure_code",
-        [code for code in FailureCode if code is not FailureCode.NO_EQUIVALENT_OFFER],
+        [code for code in FailureCode
+         if code not in (FailureCode.NO_EQUIVALENT_OFFER, FailureCode.NO_AVAILABILITY)],
     )
     def test_technical_failure_preserves_last_conclusive_opportunity(
         self, tmp_path: Path, failure_code: FailureCode
@@ -296,8 +297,11 @@ class TestSqliteSavingsRepository:
             assert repo.list_current_for_user(1) == []
             assert repo.get(opportunity.opportunity_id) == opportunity
 
+    @pytest.mark.parametrize(
+        "negative", [FailureCode.NO_EQUIVALENT_OFFER, FailureCode.NO_AVAILABILITY]
+    )
     def test_no_equivalent_then_technical_failure_does_not_revive_prior_opportunity(
-        self, tmp_path: Path
+        self, tmp_path: Path, negative: FailureCode
     ) -> None:
         now = datetime.now(UTC)
         with SqliteStore(tmp_path / "t.db") as store:
@@ -315,7 +319,7 @@ class TestSqliteSavingsRepository:
                 booking_id="b-1",
                 check_id="no-equivalent",
                 checked_at=now + timedelta(minutes=1),
-                code=FailureCode.NO_EQUIVALENT_OFFER,
+                code=negative,
             )
             _record_failure(
                 store,

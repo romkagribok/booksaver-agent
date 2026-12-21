@@ -10,33 +10,55 @@ import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from ...domain.car_rental import CarDepot, CarFacts
 
 # Reads CarReservation nodes, refs resolved, from the trip page's Apollo stores.
 APOLLO_CARS_JS = r"""(() => {
  const out = [];
+ let bytes = 0, work = 0;
  for (const s of document.querySelectorAll('script[data-capla-store-data="apollo"]')) {
-  let data; try { data = JSON.parse(s.textContent); } catch (e) { continue; }
+  bytes += s.textContent.length;
+  if (bytes > 2000000 || ++work > 50000) return null;
+  let data; try { data = JSON.parse(s.textContent); } catch (e) { return null; }
+  if (!data || typeof data !== 'object') return null;
   const stores = [data, ...Object.values(data || {}).filter(v => v && typeof v === 'object')];
   for (const store of stores) {
-   const deref = (node, depth) => {
-    if (depth > 6 || node === null || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.slice(0, 20).map(v => deref(v, depth + 1));
-    const keys = Object.keys(node);
-    if (keys.length === 1 && keys[0] === '__ref' && store[node.__ref])
-     return deref(store[node.__ref], depth + 1);
-    const copy = {}; for (const k of keys) copy[k] = deref(node[k], depth + 1); return copy;
+   // Project only fields consumed by the parser. Avoid expanding unrelated references.
+   const fields = (node, names) => {
+    for (let depth = 0; depth < 6 && typeof node?.__ref === 'string'; depth++) {
+     if (!Object.hasOwn(store, node.__ref)) return null;
+     node = store[node.__ref];
+    }
+    if (!node || typeof node !== 'object' || node.__ref) return null;
+    const copy = {};
+    for (const k of names) {
+     const v = node[k];
+     if (typeof v === 'string' && v.length > 4000) throw new Error('cache limit');
+     if (typeof v === 'string' || typeof v === 'number') copy[k] = v;
+    }
+    return copy;
    };
    for (const key of Object.keys(store)) {
+    if (++work > 50000) return null;
     const node = store[key];
-    if (node && typeof node === 'object' && node.__typename === 'CarReservation')
-     out.push(deref(node, 0));
+    if (node && typeof node === 'object' && node.__typename === 'CarReservation') {
+     if (out.length >= 25) return null;
+     try {
+      const car = fields(node, ['__typename','bookingUrl','reservationStatus',
+                                'startDateTime','endDateTime']);
+      car.price = fields(node.price, ['amount','currency']);
+      car.product = fields(node.product, ['supplier','carClass','name']);
+      for (const k of ['pickUpLocation','dropOffLocation'])
+       car[k] = fields(node[k], ['city','latitude','longitude']);
+      out.push(car);
+     } catch (_) { return null; }
+    }
    }
   }
  }
- return JSON.stringify(out.slice(0, 25));
+ return out;
 })()"""
 
 _BOOKING_URL = re.compile(r"/my-booking/([0-9]{4,24})")
@@ -51,17 +73,40 @@ _DEADLINE = re.compile(
 )
 
 
+def car_booking_link(url: str) -> bool:
+    """Recognize the observed car-booking route for counting, never navigation authority."""
+    try:
+        parsed = urlsplit(url)
+        query = parse_qsl(parsed.query, keep_blank_values=True, max_num_fields=2)
+        return bool(
+            parsed.scheme == "https"
+            and parsed.hostname == "cars.booking.com"
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port is None
+            and not parsed.fragment
+            and re.fullmatch(r"/my-booking/[0-9]+", parsed.path)
+            and (not query or len(query) == 1 and query[0][0] == "preflang")
+        )
+    except ValueError:
+        return False
+
+
 def car_booking_id(url: str) -> str | None:
+    if not car_booking_link(url):
+        return None
     match = _BOOKING_URL.fullmatch(urlsplit(url).path)
     return match[1] if match else None
 
 
-def apollo_cars_by_id(nodes: object) -> dict[str, dict[str, Any]]:
+def apollo_cars_by_id(
+    nodes: object, *, conflicts: set[str] | None = None,
+) -> dict[str, dict[str, Any]]:
     """Index CarReservation nodes by the id in their ``bookingUrl``."""
-    if not isinstance(nodes, list):
+    if not isinstance(nodes, list) or len(nodes) > 25:
         return {}
     indexed: dict[str, dict[str, Any]] = {}
-    conflicting: set[str] = set()
+    conflicting = conflicts if conflicts is not None else set()
     for node in nodes:
         if not isinstance(node, dict) or not isinstance(node.get("bookingUrl"), str):
             continue
@@ -69,7 +114,7 @@ def apollo_cars_by_id(nodes: object) -> dict[str, dict[str, Any]]:
         if booking_id is None or booking_id in conflicting:
             continue
         previous = indexed.get(booking_id)
-        if previous and previous.get("reservationStatus") != node.get("reservationStatus"):
+        if previous is not None and previous != node:
             conflicting.add(booking_id)
             del indexed[booking_id]
             continue
@@ -117,7 +162,9 @@ def parse_car_reservation(
     """
     booking_id = car_booking_id(url)
     lines = _lines(text)
-    if booking_id is None:
+    node_url = apollo.get("bookingUrl")
+    if (booking_id is None or not isinstance(node_url, str)
+            or car_booking_id(node_url) != booking_id):
         return None
     number = _after(lines, "Booking number")
     if number is None or not re.fullmatch(r"[0-9]{6,20}", number):
@@ -165,7 +212,7 @@ def parse_car_reservation(
     try:
         amount = Decimal(str(price.get("amount")))
         currency = str(price.get("currency") or "")
-        if amount > 0 and re.fullmatch(r"[A-Z]{3}", currency):
+        if amount.is_finite() and amount > 0 and re.fullmatch(r"[A-Z]{3}", currency):
             payload.update(
                 {"booked_total": str(amount), "currency": currency, "all_in": "explicit"})
     except InvalidOperation:
@@ -173,17 +220,22 @@ def parse_car_reservation(
     deadline_line = _after(lines, "Full refund if you cancel before:")
     deadline = _DEADLINE.fullmatch(deadline_line or "")
     if deadline is not None:
-        payload.update({
-            "refundability": "explicit_refundable",
-            "refundability_text": f"Full refund if you cancel before: {deadline_line}",
-            "refund_deadline": datetime.strptime(deadline[1], "%B %d, %Y").date().isoformat(),
-        })
+        try:
+            refund_date = datetime.strptime(deadline[1], "%B %d, %Y").date()
+        except ValueError:
+            pass  # An impossible calendar date cannot establish refundability.
+        else:
+            payload.update({
+                "refundability": "explicit_refundable",
+                "refundability_text": f"Full refund if you cancel before: {deadline_line}",
+                "refund_deadline": refund_date.isoformat(),
+            })
     try:
         pick_up_at = datetime.fromisoformat(str(apollo.get("startDateTime")))
         drop_off_at = datetime.fromisoformat(str(apollo.get("endDateTime")))
     except ValueError:
         return payload
-    if pick_up_at.tzinfo is None or drop_off_at <= pick_up_at:
+    if pick_up_at.tzinfo is None or drop_off_at.tzinfo is None or drop_off_at <= pick_up_at:
         return payload
     lifecycle = ("completed" if drop_off_at <= observed_at
                  else "current" if pick_up_at <= observed_at else "upcoming")

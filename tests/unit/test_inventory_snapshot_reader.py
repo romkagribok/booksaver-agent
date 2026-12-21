@@ -356,3 +356,52 @@ def test_rendered_booking_count_is_kept_as_bounded_metadata() -> None:
     assert result is not None
     assert result.links[0].booking_count == 4
     assert repr(result.links[0]) == "RenderedLink()"
+
+
+@pytest.mark.parametrize("race", ["focus", "tabs", "source", "session", "target"])
+def test_car_snapshot_rejects_identity_drift_during_evaluation(race):
+    session, _ = _session(value=_snapshot(url=TRIP, cars=[]))
+    session.url = TRIP
+    original = session.pooled.cdp_client.send.Runtime.evaluate
+
+    async def evaluate(**kwargs):
+        result = await original(**kwargs)
+        if race == "focus":
+            session.agent_focus_target_id = "changed"
+        elif race == "tabs":
+            session.targets = 2
+        elif race == "source":
+            session.url = TRIP + "&aid=changed"
+        elif race == "session":
+            session.pooled.session_id = "changed"
+        elif race == "target":
+            session.pooled.target_id = "changed"
+        return result
+
+    session.pooled.cdp_client.send.Runtime.evaluate = evaluate
+    assert asyncio.run(adapter.read_inventory_snapshot(session, car_trip=TRIP)) is None
+
+
+def test_car_cache_cannot_be_read_from_a_different_trip():
+    session, calls = _session(value=_snapshot(url=TRIP, cars=[]))
+    session.url = TRIP
+    wrong = ROOT + "?trip_id=different"
+    assert asyncio.run(adapter.read_inventory_snapshot(session, car_trip=wrong)) is None
+    assert not calls
+
+
+def test_atomic_car_snapshot_checks_cache_shape_limits_and_privacy():
+    from tests.unit.car_fixtures import CAR_APOLLO
+
+    wrong_host = dict(CAR_APOLLO, bookingUrl="https://example.invalid/my-booking/987654321")
+    for nodes, expected in [
+        ([], []), ([CAR_APOLLO], [CAR_APOLLO]), ([CAR_APOLLO] * 26, None),
+        ([wrong_host], None), ([{}], None), ([None], None), (None, None),
+    ]:
+        session, calls = _session(value=_snapshot(url=TRIP, cars=nodes))
+        session.url = TRIP
+        result = asyncio.run(adapter.read_inventory_snapshot(session, car_trip=TRIP))
+        assert result and result.car_nodes == expected
+        assert repr(result) == "InventorySnapshot()"
+        assert len(calls) == 1
+        assert adapter.APOLLO_CARS_JS in calls[0]["params"]["expression"]

@@ -37,6 +37,8 @@ _CAR_CODES = frozenset("""
     desk_type pick_up_time drop_off_time inclusions payment car card_depot price terms
     blocked signed_out bot_wall unparsed filtered plausible deal_limit class_rejected
     unread rejected alternative equivalent
+    deal_changed no_snapshot truncated row_unread row_conflict missing_total foreign_total
+    footer_conflict reward_conflict charge_conflict terms_unread unstable
 """.split())
 
 

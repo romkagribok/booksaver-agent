@@ -223,14 +223,14 @@ def test_agentic_provider_failure_is_terminal_without_legacy_retry() -> None:
     assert result.failure_reason.code is FailureCode.PROVIDER_UNAVAILABLE
 
 
-def test_no_availability_for_the_dates_is_a_conclusive_no_equivalent_offer() -> None:
+def test_no_availability_for_the_dates_is_a_distinct_conclusive_result() -> None:
     check = _AgenticCheck(_outcome(status=PriceExecutionStatus.UNAVAILABLE))
     monitor, _history = _monitor(check)
 
     result = monitor.run_authenticated(make_booking(), _snapshot())
 
     assert result.failure_reason is not None
-    assert result.failure_reason.code is FailureCode.NO_EQUIVALENT_OFFER
+    assert result.failure_reason.code is FailureCode.NO_AVAILABILITY
     assert result.failure_reason.detail == "The property shows no availability for these dates."
 
 
@@ -241,8 +241,9 @@ def test_room_only_offer_is_not_reported_for_a_reservation_with_breakfast() -> N
         result = monitor.run_authenticated(booking, _snapshot())
         assert result.outcome is CheckOutcome.FAILURE
         assert result.failure_reason is not None
-        # The existing conclusive observation: it clears the current opportunity (intent 018).
-        assert result.failure_reason.code is FailureCode.NO_EQUIVALENT_OFFER
+        assert result.failure_reason.code is (
+            FailureCode.NO_EQUIVALENT_OFFER if meal_text else FailureCode.OFFER_UNVERIFIED
+        )
         assert reason in result.failure_reason.detail
         assert result.terminal_diagnosis is None
 

@@ -414,11 +414,12 @@ def test_scheduled_slot_terminalizes_after_unexpected_check_failure(
 
     coordinator._run_booking = MethodType(fail_run, coordinator)  # type: ignore[method-assign]
 
-    with pytest.raises(RuntimeError, match="unexpected check failure"):
-        coordinator.run_scheduled_slot(
-            identity,
-            ScheduleSettings(),
-            datetime.now(UTC),
+    assert coordinator.run_scheduled_slot(
+        identity, ScheduleSettings(), datetime.now(UTC),
+    ) is ScheduledAdmission.COMPLETED
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        assert store.conn.execute("SELECT failure_code FROM check_history").fetchone()[0] == (
+            FailureCode.INFRASTRUCTURE_FAILURE.value
         )
 
     with SqliteStore(tmp_path / "booksaver.db") as store:
@@ -2005,8 +2006,9 @@ def _conclusive(tmp_path: Path, booking_id: str | None) -> None:
     with SqliteStore(tmp_path / "booksaver.db") as store:
         store.conn.execute(
             "INSERT INTO check_history (check_id, booking_id, checked_at, outcome, "
-            "extraction_method) VALUES (?, ?, ?, 'success', 'llm')",
-            (str(uuid.uuid4()), booking_id, datetime.now(UTC).isoformat()),
+            "extraction_method,reservation_revision) SELECT ?, ?, ?, 'success','llm',"
+            "snapshot_revision FROM account_reservations WHERE monitoring_booking_id=?",
+            (str(uuid.uuid4()), booking_id, datetime.now(UTC).isoformat(), booking_id),
         )
         store.conn.commit()
 
@@ -2160,7 +2162,7 @@ def test_a_user_is_never_told_about_another_users_reservation(
     assert sent == []
 
 
-def test_a_result_newer_than_the_notice_reports_recovery_even_if_stalled_again(
+def test_an_already_stale_result_does_not_report_recovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     coordinator = _coordinator(tmp_path)
@@ -2174,14 +2176,15 @@ def test_a_result_newer_than_the_notice_reports_recovery_even_if_stalled_again(
         )
         store.conn.execute(
             "INSERT INTO check_history (check_id, booking_id, checked_at, outcome, "
-            "extraction_method) VALUES ('old-result', ?, ?, 'success', 'llm')",
+            "extraction_method,reservation_revision) "
+            "VALUES ('old-result', ?, ?, 'success', 'llm', 1)",
             (booking_id, two_days_ago),
         )
         store.conn.commit()
 
     coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
 
-    assert [subject.split()[-1] for subject, _body in sent] == ["checked", "again", "checked"]
+    assert [subject.split()[-1] for subject, _body in sent] == ["checked"]
 
 
 @pytest.mark.parametrize(
@@ -2437,3 +2440,22 @@ def test_a_failed_owner_line_neither_repeats_nor_blocks_the_users_notice(
         assert store.conn.execute(
             "SELECT COUNT(*) FROM monitoring_stall_notices"
         ).fetchone()[0] == 1
+
+
+def test_negative_recovery_never_claims_a_price_or_leaks_booking_details(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator, sent, booking_id, user_id = _owner_watched_stall(tmp_path, monkeypatch)
+    coordinator._report_monitoring_stalls(user_id)
+    with SqliteStore(tmp_path / "booksaver.db") as store:
+        SqliteCheckHistoryRepository(store).add(CheckResult.failure(
+            booking_id, datetime.now(UTC),
+            FailureReason(FailureCode.NO_AVAILABILITY, "private details"),
+        ))
+    coordinator._report_monitoring_stalls(user_id)
+    assert len(sent) == 4
+    assert "No availability" in sent[2][2]
+    assert "no matching offer" in sent[3][2]
+    assert all(value not in sent[3][2] for value in (
+        "verified price", "private details", str(booking_id), "101", "Synthetic",
+    ))

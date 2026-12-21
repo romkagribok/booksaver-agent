@@ -11,6 +11,7 @@ from booksaver.domain.schedule import (
     SlotIdentity,
     SlotStatus,
 )
+from booksaver.infrastructure.persistence.monitoring_batches import MonitoringBatches
 from booksaver.infrastructure.persistence.sqlite_store import SqliteStore
 
 
@@ -158,6 +159,10 @@ class SqliteScheduledCheckSlotRepository:
     def recover_running(self, now: datetime) -> int:
         now_text = _utc_text(now)
         with self._immediate_transaction() as conn:
+            # An interrupted attempt is consumed. Do not replay uncertain browser work.
+            conn.execute(
+                "UPDATE monitoring_batches SET finished_at=? WHERE finished_at IS NULL", (now_text,)
+            )
             cursor = conn.execute(
                 "UPDATE scheduled_check_slots "
                 "SET status = ?, finished_at = ?, miss_reason = ? "
@@ -358,6 +363,7 @@ class SqliteScheduledCheckSlotRepository:
             )
             if cursor.rowcount != 1:
                 return None
+            MonitoringBatches(conn).start_regular(identity, now)
             claimed = conn.execute(
                 "SELECT * FROM scheduled_check_slots "
                 "WHERE user_id = ? AND schedule_date = ? AND ordinal = ?",
@@ -450,6 +456,12 @@ class SqliteScheduledCheckSlotRepository:
 
     def prune_terminal(self, before: datetime) -> int:
         with self._immediate_transaction() as conn:
+            conn.execute(
+                "DELETE FROM monitoring_batches WHERE started_at < ?", (_utc_text(before),)
+            )
+            conn.execute(
+                "DELETE FROM daily_check_counts WHERE day < ?", (before.date().isoformat(),)
+            )
             cursor = conn.execute(
                 "DELETE FROM scheduled_check_slots "
                 "WHERE status IN (?, ?) AND finished_at < ?",

@@ -114,3 +114,48 @@ def test_same_explicit_total_can_appear_more_than_once() -> None:
 )
 def test_unproven_totals_fail_closed(lines: list[str]) -> None:
     assert parse_deal_price(lines, "EUR") is None
+
+
+MOBILE_CHARGE = [
+    "Car price breakdown", "Car rental charge", "€ 200.00", "$ 220.00",
+    "Booking reward", "You get 5% off your rental with Booking.com", "−$ 11.00",
+    "EUR prices are approx. You'll pay in USD, because that's your local currency.",
+    "Total", "approx.", "€ 190.00", "Continue",
+]
+
+
+def test_signed_in_mobile_charge_uses_the_explicit_display_total_once() -> None:
+    lines = MOBILE_CHARGE.copy()
+    assert parse_deal_price(lines, "EUR") == DealPrice(
+        Money.of("190.00", "EUR"), "USD", None, True,
+    )
+    assert lines == MOBILE_CHARGE
+    assert parse_deal_price(lines, "USD") is None
+    assert parse_deal_price(lines, "CAD") is None
+    plain = lines[:4] + lines[7:10] + ["€ 200.00", "Continue"]
+    assert parse_deal_price(plain, "EUR") == DealPrice(
+        Money.of("200.00", "EUR"), "USD", None, True,
+    )
+
+
+@pytest.mark.parametrize("index,replacement", [
+    (2, "€ 210.00"), (3, "US$ 222.00"), (3, "$ 221.00"),
+    (5, "Booking.com up to 5% off"), (5, "Booking.com 5% off not applied"),
+    (5, "You get 5% off"), (5, "Booking.com 10% off"), (5, "Booking.com €1 5% off"),
+    (6, "$ 11.00"), (6, "-$ 10.99"), (6, "-€ 11.00"), (6, "−"),
+    (7, "EUR prices are approx."), (7, "You'll pay in USD."),
+    (7, "EUR prices are approx. You'll pay in CAD."),
+    (7, "EUR prices are approx. You'll pay in USD. You'll pay in GBP."),
+    (8, "Subtotal"), (9, "Estimate"), (10, "€ 1.00"), (10, "€ 189.98"),
+    (10, "€ 200.00"), (10, "€ 190.00 ($ 209.00)"), (10, "US$ 209.00"),
+    (11, "US$ 210.00"), (11, "€ 195.00"), (11, "Total Approx. € 185.00"),
+])
+def test_mobile_charge_requires_consistent_evidence(index: int, replacement: str) -> None:
+    lines = MOBILE_CHARGE.copy()
+    lines[index] = replacement
+    assert parse_deal_price(lines, "EUR") is None
+
+
+def test_capitalized_approximate_footer_cannot_hide_conflicts() -> None:
+    for prefix in ("Approx.", "approximately", "APPROXIMATELY"):
+        assert parse_deal_price(["Total: €100", "Continue", f"Total {prefix} €101"], "EUR") is None

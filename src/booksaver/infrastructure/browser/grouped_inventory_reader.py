@@ -15,13 +15,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
-from urllib.parse import parse_qsl, urlsplit
 
 from .car_reservation_facts import (
     APOLLO_CARS_JS,
     CANCELLED_CAR_STATUSES,
     apollo_cars_by_id,
     car_booking_id,
+    car_booking_link,
     parse_car_reservation,
 )
 from .inventory_confirmation_facts import (
@@ -40,24 +40,6 @@ logger = logging.getLogger(__name__)
 _ACTIVE_CARD_STATUSES = frozenset({"Confirmed", "Upcoming", "In progress"})
 _INACTIVE_CARD_STATUSES = frozenset({"Completed", "Canceled", "Cancelled"})
 
-
-def _car_booking_link(url: str) -> bool:
-    """Recognize the observed car-booking route for counting, never navigation authority."""
-    try:
-        parsed = urlsplit(url)
-        query = parse_qsl(parsed.query, keep_blank_values=True, max_num_fields=2)
-        return bool(
-            parsed.scheme == "https"
-            and parsed.hostname == "cars.booking.com"
-            and parsed.username is None
-            and parsed.password is None
-            and parsed.port is None
-            and not parsed.fragment
-            and re.fullmatch(r"/my-booking/[0-9]+", parsed.path)
-            and (not query or len(query) == 1 and query[0][0] == "preflang")
-        )
-    except ValueError:
-        return False
 
 _READ = """(() => {
  const visible = e => e.isConnected && e.getClientRects().length > 0 &&
@@ -170,9 +152,11 @@ _READ = """(() => {
    }
  }
  return JSON.stringify({url:location.href,text:text.slice(0,60001),
-   activeRootTotal,activeRootUrls,activeRootEvidence,cancelledHeader,
+   activeRootTotal,activeRootUrls,activeRootEvidence,cancelledHeader,cars:null,
    links:links.slice(0,251),hotels:hotels.slice(0,11)});
 })()"""
+# One JS evaluation binds the nodes to the rendered membership and location.
+_READ_WITH_CARS = _READ.replace("cars:null", "cars:" + APOLLO_CARS_JS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,28 +176,12 @@ class InventorySnapshot:
     cancelled_header: bool = field(default=False, repr=False)
     active_root_urls: tuple[str, ...] = field(default=(), repr=False)
     root_exhaustion: str = field(default="verified_total", repr=False)
+    car_nodes: list[dict[str, Any]] | None = field(default=None, repr=False)
 
 
-async def read_apollo_cars(session: Any) -> dict[str, dict[str, Any]]:
-    """CarReservation facts embedded in the current trip page, keyed by reservation id."""
-    try:
-        async with asyncio.timeout(5):
-            if inventory_page_kind(await session.get_current_page_url()) != "trip":
-                return {}
-            pooled = await session.get_or_create_cdp_session(
-                session.agent_focus_target_id, focus=False)
-            raw = await pooled.cdp_client.send.Runtime.evaluate(
-                params={"expression": APOLLO_CARS_JS, "returnByValue": True},
-                session_id=pooled.session_id)
-            encoded = raw.get("result", {}).get("value")
-            if not isinstance(encoded, str) or len(encoded) > 1_000_000:
-                return {}
-            return apollo_cars_by_id(json.loads(encoded))
-    except Exception:
-        return {}
-
-
-async def read_inventory_snapshot(session: Any) -> InventorySnapshot | None:
+async def read_inventory_snapshot(
+    session: Any, *, car_trip: str | None = None,
+) -> InventorySnapshot | None:
     try:
         async with asyncio.timeout(5):
             target = session.agent_focus_target_id
@@ -222,6 +190,10 @@ async def read_inventory_snapshot(session: Any) -> InventorySnapshot | None:
             source = await session.get_current_page_url()
             if (
                 inventory_page_kind(source) is None
+                or (car_trip is not None and (
+                    inventory_page_kind(source) != "trip"
+                    or InventoryTraversal._key(source) != InventoryTraversal._key(car_trip)
+                ))
                 or session.agent_focus_target_id != target
                 or len(session.get_page_targets()) != 1
             ):
@@ -238,7 +210,8 @@ async def read_inventory_snapshot(session: Any) -> InventorySnapshot | None:
             ):
                 return None
             raw = await pooled.cdp_client.send.Runtime.evaluate(
-                params={"expression": _READ, "returnByValue": True},
+                params={"expression": _READ_WITH_CARS if car_trip else _READ,
+                        "returnByValue": True},
                 session_id=sid,
             )
             encoded = raw.get("result", {}).get("value")
@@ -266,6 +239,7 @@ async def read_inventory_snapshot(session: Any) -> InventorySnapshot | None:
                 return None
             if (
                 await session.get_current_page_url() != source
+                or pooled.target_id != target or pooled.session_id != sid
                 or session.agent_focus_target_id != target
                 or len(session.get_page_targets()) != 1
             ):
@@ -290,6 +264,13 @@ async def read_inventory_snapshot(session: Any) -> InventorySnapshot | None:
                         return None
                     total, root_urls = len(verified_urls), list(verified_urls)
                     exhaustion = "verified_terminal"
+            nodes = value.get("cars") if car_trip else None
+            if not isinstance(nodes, list) or len(nodes) > 25 or any(
+                not isinstance(node, dict) or node.get("__typename") != "CarReservation"
+                or not isinstance(node.get("bookingUrl"), str)
+                or car_booking_id(node["bookingUrl"]) is None for node in nodes
+            ):
+                nodes = None
             return InventorySnapshot(
                 source,
                 body,
@@ -299,6 +280,7 @@ async def read_inventory_snapshot(session: Any) -> InventorySnapshot | None:
                 cancelled_header,
                 tuple(root_urls),
                 exhaustion,
+                nodes,
             )
     except Exception:
         return None
@@ -350,7 +332,7 @@ class GroupedInventoryReader:
         session: Any,
         *,
         navigate: Callable[[ResolvedInventoryLink], Awaitable[None]],
-        back: Callable[[str], Awaitable[bool]],
+        back: Callable[[str, str], Awaitable[bool]],
         check: Callable[[], Awaitable[None]],
         observed_at: datetime,
         result: GroupedInventoryRead,
@@ -368,6 +350,8 @@ class GroupedInventoryReader:
         self.result = result
         self.refresh_root = refresh_root
         self.last_snapshot: InventorySnapshot | None = None
+        self.dispatched_url: str | None = None
+        self.car_retries_left = 3
 
     async def snapshot(self) -> InventorySnapshot | None:
         await self.check()
@@ -375,7 +359,9 @@ class GroupedInventoryReader:
         await self.check()
         return snapshot
 
-    async def follow(self, target: str, *, desktop: bool = False) -> bool:
+    async def follow(self, target: str, *, parent: str, desktop: bool = False) -> bool:
+        self.last_snapshot = None
+        self.dispatched_url = None
         await self.check()
         resolver = (
             resolve_rendered_confirmation_view if desktop else resolve_rendered_inventory_link
@@ -385,6 +371,8 @@ class GroupedInventoryReader:
         # Retry only fresh passive resolution, never a stale URL replay or a second episode.
         for attempt in range(3):
             source = await self.session.get_current_page_url()
+            if not self.same_page(source, parent):
+                return False
             resolved = await resolver(
                 self.session,
                 source_url=source,
@@ -400,6 +388,7 @@ class GroupedInventoryReader:
         # Sticky before dispatch: an interrupted navigation may already have set cookies.
         self.result.desktop_view_used |= desktop
         await self.navigate(resolved)
+        self.dispatched_url = resolved.target_url
         previous_facts: dict[str, str] | None = None
         for _ in range(20):
             await asyncio.sleep(0.2)
@@ -474,19 +463,52 @@ class GroupedInventoryReader:
             left
         ) == InventoryTraversal._key(right)
 
-    async def return_to(self, target: str) -> bool:
-        for _ in range(4):
-            await self.check()
-            # A cross-site return (car page to trip) can still be rendering: once the tab is on
-            # the target, keep waiting; another history step from there has nowhere to go.
-            if not self.same_page(await self.session.get_current_page_url(), target):
-                if not await self.back(target):
+    async def return_to(
+        self, target: str, *, group: InventorySnapshot | None = None,
+        expected_detail: str | None = None,
+    ) -> bool:
+        """Restore an observed parent once, then wait passively for its cards."""
+        await self.check()
+        source = await self.session.get_current_page_url()
+        if not self.same_page(source, target):
+            if group is not None and (
+                expected_detail is None or not self.same_page(source, expected_detail)
+            ):
+                return False
+            if not await self.back(target, source):
+                return False
+        for _ in range(40):
+            await asyncio.sleep(0.2)
+            current = await self.snapshot()
+            if current is None:
+                continue
+            if not self.same_page(current.url, target):
+                if not self.same_page(current.url, source):
                     return False
-            for _ in range(10):
-                await asyncio.sleep(0.2)
-                current = await self.snapshot()
-                if current and self.same_page(current.url, target) and len(current.text) > 100:
-                    return True
+                continue
+            if len(current.text) <= 100:
+                continue
+            if group is not None:
+                membership = self.membership(current)
+                if not membership:
+                    continue  # The restored trip shell can precede all cards.
+                if not self.same_trip(current, group):
+                    return False
+            return True
+        return False
+
+    async def restore_trip(
+        self, group: InventorySnapshot, *, failed_step: str | None = None,
+        mobile: str | None = None,
+    ) -> bool:
+        if failed_step is not None:
+            self.unresolved(failed_step if self.dispatched_url else "detail_link")
+        # A missing desktop anchor can leave us on the verified mobile detail.
+        if await self.return_to(
+            group.url, group=group, expected_detail=self.dispatched_url or mobile,
+        ):
+            return True
+        self.unresolved("trip_return")
         return False
 
     @staticmethod
@@ -544,7 +566,7 @@ class GroupedInventoryReader:
                     {line.strip() for line in link.text.splitlines()}.intersection(
                         {"Car rental", "Rental car"}
                     )
-                    or _car_booking_link(link.url)
+                    or car_booking_link(link.url)
                 )
                 and "Confirmed" in {line.strip() for line in link.text.splitlines()}
                 and inventory_page_kind(link.url) in {None, "car_detail"}
@@ -560,7 +582,7 @@ class GroupedInventoryReader:
             lines = [line.strip() for line in link.text.splitlines() if line.strip()]
             if kind == "reservation_detail":
                 key = InventoryTraversal._key(link.url)
-            elif kind in {None, "car_detail"} and (len(lines) >= 2 or _car_booking_link(link.url)):
+            elif kind in {None, "car_detail"} and (len(lines) >= 2 or car_booking_link(link.url)):
                 # The car route is recognised by URL even when its card shows one line.
                 key = link.url
             else:
@@ -620,7 +642,7 @@ class GroupedInventoryReader:
             return True
         seen: set[str] = set()
         for trip in trips:
-            if not await self.follow(trip.url):
+            if not await self.follow(trip.url, parent=root.url):
                 self.unresolved("trip_navigation")
                 return True
             expected = re.search(r"(?:^|\n)([1-9][0-9]?) bookings?(?:\n|$)", trip.text)
@@ -634,7 +656,7 @@ class GroupedInventoryReader:
                         break
                     await asyncio.sleep(0.2)
                     group = await self.snapshot()
-            if group is None:
+            if group is None or not self.same_page(group.url, trip.url):
                 self.unresolved("trip_snapshot")
                 return True
             classes = await self.card_classes(group)
@@ -709,9 +731,10 @@ class GroupedInventoryReader:
                         else:
                             self.unresolved("conflicting_card_status")
                     claims_cancelled = bool(lines & {"Canceled", "Cancelled"})
-                if not await self.follow(detail.url):
-                    self.unresolved("detail_navigation")
-                    return True
+                if not await self.follow(detail.url, parent=group.url):
+                    if not await self.restore_trip(group, failed_step="detail_navigation"):
+                        return True
+                    continue
                 snapshot = self.last_snapshot
                 if snapshot is None:
                     self.unresolved("detail_snapshot")
@@ -720,10 +743,13 @@ class GroupedInventoryReader:
                     link for link in snapshot.links if link.text.strip() == "Desktop version"
                 ]
                 if len(desktop) == 1 and self.cancelled_facts(snapshot) is None:
-                    if not await self.follow(desktop[0].url, desktop=True):
-                        snapshot = None
-                    else:
-                        snapshot = self.last_snapshot
+                    if not await self.follow(desktop[0].url, parent=snapshot.url, desktop=True):
+                        if not await self.restore_trip(
+                            group, failed_step="desktop_details", mobile=snapshot.url,
+                        ):
+                            return True
+                        continue
+                    snapshot = self.last_snapshot
                 self.result.details_observed += 1
                 if snapshot is not None:
                     cancelled = self.cancelled_facts(snapshot)
@@ -759,16 +785,16 @@ class GroupedInventoryReader:
                         self.unresolved("confirmation_facts")
                 else:
                     self.unresolved("desktop_details")
-                if not await self.return_to(group.url):
-                    self.unresolved("trip_return")
+                if not await self.restore_trip(group):
                     return True
             if (cars or inactive_cars) and not await self.read_cars(
                 group, cars, inactive_cars, seen,
             ):
                 return True
             final_group = await self.snapshot()
-            if final_group is None or self.membership(final_group) != self.membership(group):
+            if final_group is None or not self.same_trip(final_group, group):
                 self.unresolved("group_membership_changed")
+                return True
             if not await self.return_to(root.url):
                 self.unresolved("root_return")
                 return True
@@ -803,10 +829,16 @@ class GroupedInventoryReader:
         self, group: InventorySnapshot, classes: dict[str, str | None] | None,
     ) -> tuple[list[str], list[str]]:
         """Inactive cards are candidates for detail verification, never active trip counts."""
-        active: list[str] = []
-        inactive: list[str] = []
+        active: dict[str, str] = {}
+        inactive: dict[str, str] = {}
+        active_claims: set[str] = set()
+        inactive_claims: set[str] = set()
         for url, lines in self.cards(group).items():
-            if not _car_booking_link(url):
+            if not car_booking_link(url):
+                continue
+            booking_id = car_booking_id(url)
+            if booking_id is None:
+                self.unresolved("car_identity")
                 continue
             is_active = classes.get(url) == "other_active" if classes is not None else (
                 "Confirmed" in lines
@@ -814,33 +846,63 @@ class GroupedInventoryReader:
             is_inactive = classes.get(url) == "other_inactive" if classes is not None else (
                 "Cancelled" in lines or "Canceled" in lines
             )
-            # A model class cannot override contradictory status on a rendered alias.
-            if (is_active and _INACTIVE_CARD_STATUSES.intersection(lines)
-                    or is_inactive and _ACTIVE_CARD_STATUSES.intersection(lines)):
-                self.unresolved("conflicting_card_status")
-            elif is_active:
-                active.append(url)
-            elif is_inactive:
-                inactive.append(url)
-        return active, inactive
+            if is_active or _ACTIVE_CARD_STATUSES.intersection(lines):
+                active_claims.add(booking_id)
+            if is_inactive or _INACTIVE_CARD_STATUSES.intersection(lines):
+                inactive_claims.add(booking_id)
+            if (is_active and booking_id in active) or (is_inactive and booking_id in inactive):
+                # The group count may have counted two URLs for the same rental.
+                self.unresolved("car_alias")
+            if is_active:
+                active.setdefault(booking_id, url)
+            if is_inactive:
+                inactive.setdefault(booking_id, url)
+        # Locale aliases share the route ID. A model class cannot override a contradictory
+        # label on a different alias or authorize cancellation of that rental.
+        for booking_id in active_claims & inactive_claims:
+            active.pop(booking_id, None)
+            inactive.pop(booking_id, None)
+            self.unresolved("conflicting_card_status")
+        return list(active.values()), list(inactive.values())
 
     async def read_cars(
         self, group: InventorySnapshot, cars: list[str], inactive_cars: list[str], seen: set[str],
     ) -> bool:
         """Open each car card in the same tab and parse it by code (ADR-068)."""
-        await self.check()
-        apollo = await read_apollo_cars(self.session)
-        await self.check()
+        conflicts: set[str] = set()
         for url in [*cars, *inactive_cars]:
             key = InventoryTraversal._key(url)
             if key in seen:
                 continue
             seen.add(key)
+            if len(seen) > 25:
+                self.unresolved("detail_limit")
+                return False
             booking_id = car_booking_id(url)
-            if booking_id not in apollo:
-                self.unresolved("car_apollo")
+            if booking_id is None:
+                self.unresolved("car_identity")
                 continue
-            node = apollo[booking_id]
+            while True:
+                await self.check()
+                current = await read_inventory_snapshot(self.session, car_trip=group.url)
+                await self.check()
+                if current is None or not self.same_trip(current, group):
+                    self.unresolved("car_trip")
+                    return False
+                if current.car_nodes is None:
+                    # The whole cache is unusable. Later trips remain independent.
+                    self.unresolved("car_cache_invalid")
+                    return True
+                apollo = apollo_cars_by_id(current.car_nodes, conflicts=conflicts)
+                node = apollo.get(booking_id)
+                if node is not None or booking_id in conflicts or not self.car_retries_left:
+                    break
+                # Only absence can settle. Never combine samples or retry a contradiction.
+                self.car_retries_left -= 1
+                await asyncio.sleep(0.4)
+            if node is None:
+                self.unresolved("car_conflict" if booking_id in conflicts else "car_apollo")
+                continue
             status = node.get("reservationStatus")
             inactive = url in inactive_cars
             if inactive and status == "COMPLETED":
@@ -849,9 +911,10 @@ class GroupedInventoryReader:
                     or not inactive and status != "CONFIRMED"):
                 self.unresolved("car_status")
                 continue
-            if not await self.follow(url):
-                self.unresolved("car_navigation")
-                return False
+            if not await self.follow(url, parent=current.url):
+                if not await self.restore_trip(group, failed_step="car_navigation"):
+                    return False
+                continue
             snapshot = self.last_snapshot
             self.result.details_observed += 1
             facts = (parse_car_reservation(snapshot.text, node, url=snapshot.url,
@@ -867,8 +930,7 @@ class GroupedInventoryReader:
                     self.result.unknown_facts["car_facts:unread"] = (
                         self.result.unknown_facts.get("car_facts:unread", 0) + 1)
                 self.result.reservations.append(facts)
-            if not await self.return_to(group.url):
-                self.unresolved("trip_return")
+            if not await self.restore_trip(group):
                 return False
         return True
 
@@ -904,11 +966,23 @@ class GroupedInventoryReader:
                     return final
         return final
 
+    @classmethod
+    def same_trip(cls, current: InventorySnapshot, group: InventorySnapshot) -> bool:
+        # Booking can rotate unrelated link URLs when returning from a detail.
+        # Match every inventory identity, status and count, including car aliases.
+        # Other multi-line links are classification inputs only. Compare their
+        # rendered lines with multiplicity, never use their URLs for navigation.
+        return (
+            cls.same_page(current.url, group.url)
+            and cls.membership(current) == cls.membership(group)
+            and sorted(cls.cards(current).values()) == sorted(cls.cards(group).values())
+        )
+
     @staticmethod
     def membership(snapshot: InventorySnapshot) -> frozenset[tuple[str, str, int | None]]:
         return frozenset(
             (InventoryTraversal._key(link.url), link.text, link.booking_count)
             for link in snapshot.links
             if inventory_page_kind(link.url) in {"trip", "reservation_detail"}
-            or _car_booking_link(link.url)
+            or car_booking_link(link.url)
         )
