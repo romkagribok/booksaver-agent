@@ -1115,3 +1115,32 @@ Give the root install the isolated login container and correct stale README and 
 | `US-309` | Explain car decisions | Car | Complete | `001-car-offer-coverage/stories/002-car-diagnostics.md` |
 | `US-310` | Verify discounted totals | Car | Complete | `001-car-offer-coverage/stories/003-final-price.md` |
 | `US-311` | Separate terminal alerts from savings | Car | Complete | `001-car-offer-coverage/stories/004-alternative-alerts.md` |
+
+## 052-grouped-inventory-recovery
+
+### 001-grouped-inventory-recovery
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-312` | Read fresh car evidence | Inventory | Complete | `001-grouped-inventory-recovery/stories/001-fresh-car-evidence.md` |
+| `US-313` | Continue on a verified trip | Inventory | Complete | `001-grouped-inventory-recovery/stories/002-verified-continuation.md` |
+
+## 053-car-deal-price
+
+### 001-car-deal-price
+
+| Story | Title | Tag | Status | File |
+|-------|-------|-----|--------|------|
+| `US-322` | Verify stable car deal totals | Car | Complete | `001-car-deal-price/stories/001-stable-price.md` |
+| `US-323` | Explain unread car deals | Car | Complete | `001-car-deal-price/stories/002-unread-evidence.md` |
+
+## 054-monitoring-recovery
+
+### 001-monitoring-recovery
+
+| Story | Title | Tag | Status | File |
+|---|---|---|---|---|
+| `US-332` | Preserve verified savings | Monitoring | Complete | `001-monitoring-recovery/stories/001-market-evidence.md` |
+| `US-333` | Account for every monitored reservation | Monitoring | Complete | `001-monitoring-recovery/stories/002-slot-coverage.md` |
+| `US-334` | Report genuine recovery | Monitoring | Complete | `001-monitoring-recovery/stories/003-stall-recovery.md` |
+| `US-335` | Retry transient failures within daily limits | Monitoring | Complete | `001-monitoring-recovery/stories/004-bounded-retries.md` |

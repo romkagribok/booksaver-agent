@@ -49,7 +49,8 @@ class Browser:
         self.url = link.target_url
         self.actions += 1
 
-    async def back(self, target):
+    async def back(self, target, source):
+        assert self.url == source
         while self.history:
             self.url = self.history.pop()
             if self.url == target:
@@ -68,8 +69,12 @@ def header_facts():
 
 
 def harness(monkeypatch, browser, *, check=no_wait):
-    async def read(session):
-        return session.pages[session.url]
+    async def read(session, *, car_trip=None):
+        page = session.pages[session.url]
+        if car_trip is not None:
+            assert car_trip == session.url
+            return replace(page, car_nodes=list(session.apollo.values()))
+        return page
 
     async def resolve(session, *, source_url, observed_target_url):
         assert source_url == session.url
@@ -77,11 +82,7 @@ def harness(monkeypatch, browser, *, check=no_wait):
             return None
         return ResolvedInventoryLink(source_url, observed_target_url, "target", ())
 
-    async def apollo(session):
-        return session.apollo
-
     monkeypatch.setattr(reader, "read_inventory_snapshot", read)
-    monkeypatch.setattr(reader, "read_apollo_cars", apollo)
     monkeypatch.setattr(reader, "resolve_rendered_inventory_link", resolve)
     monkeypatch.setattr(reader, "resolve_rendered_confirmation_view", resolve)
     monkeypatch.setattr(reader.asyncio, "sleep", no_wait)
@@ -193,7 +194,7 @@ def test_bad_history_is_bounded_and_never_claims_success(monkeypatch):
     browser = Browser()
     worker, result = harness(monkeypatch, browser)
 
-    async def stuck(target):
+    async def stuck(target, source):
         browser.actions += 1
         return True
 
@@ -201,7 +202,7 @@ def test_bad_history_is_bounded_and_never_claims_success(monkeypatch):
     assert asyncio.run(worker.run())
     assert result.unresolved == 1
     assert result.details_observed == 1
-    assert browser.actions == 7
+    assert browser.actions == 4  # One history dispatch, then passive waiting.
 
 
 def test_desktop_session_taint_sticks_even_when_navigation_raises(monkeypatch):
@@ -720,9 +721,11 @@ def test_partial_trip_records_only_the_cancelled_car_booking_number(monkeypatch,
     assert "booked_total" not in cancelled
 
 
-def test_inactive_class_cannot_cancel_a_car_with_a_confirmed_alias(monkeypatch):
+@pytest.mark.parametrize("language", ["en", "fr"])
+def test_inactive_class_cannot_cancel_a_car_with_a_confirmed_alias(monkeypatch, language):
     car = "https://cars.booking.com/my-booking/123456789?preflang=en"
-    browser = _one_trip([(car, "Confirmed"), (car, "Cancelled")], 1)
+    alias = car.removesuffix("en") + language
+    browser = _one_trip([(alias, "Confirmed"), (car, "Cancelled")], 1)
     add_car_page(browser, car)
     browser.apollo["123456789"]["reservationStatus"] = "CANCELLED"
     browser.pages[car] = replace(snapshot(
@@ -876,9 +879,9 @@ def test_root_membership_changes_during_scan_block_retirement(monkeypatch):
     browser, worker, result = qualified_browser(monkeypatch)
     original_back = worker.back
     returns = 0
-    async def changed_back(target):
+    async def changed_back(target, source):
         nonlocal returns
-        outcome = await original_back(target)
+        outcome = await original_back(target, source)
         if target == ROOT:
             returns += 1
             if returns == 2:
@@ -898,8 +901,8 @@ def test_restored_root_reloads_once_and_requires_fresh_scope(monkeypatch, recove
     original_back = worker.back
     calls = []
 
-    async def torn_down_back(target):
-        outcome = await original_back(target)
+    async def torn_down_back(target, source):
+        outcome = await original_back(target, source)
         if target == ROOT:
             browser.pages[ROOT] = replace(original, active_root_total=None, active_root_urls=())
         return outcome
@@ -978,8 +981,8 @@ def test_fresh_root_tracking_parameters_do_not_change_trip_identity(monkeypatch)
     browser, worker, result = qualified_browser(monkeypatch)
     original_back = worker.back
 
-    async def changed_tracking(target):
-        outcome = await original_back(target)
+    async def changed_tracking(target, source):
+        outcome = await original_back(target, source)
         if target == ROOT:
             browser.pages[ROOT] = replace(browser.pages[ROOT], active_root_urls=tuple(
                 url + '&aid=123&label=fresh' for url in reversed(TRIPS)))
@@ -1194,9 +1197,9 @@ def test_slow_return_to_trip_waits_instead_of_stepping_back_again(monkeypatch):
     backs = []
     original_back = browser.back
 
-    async def back(target):
+    async def back(target, source):
         backs.append(target)
-        return await original_back(target)
+        return await original_back(target, source)
 
     async def read(session):
         if session.url == trip and renders["left"] > 0:

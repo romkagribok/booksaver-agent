@@ -38,7 +38,7 @@ from ...domain.car_rental import (
 from ...domain.car_terminal import depot_relation, terminal_code
 from ...domain.value_objects import Money
 from ..llm.typesafe_client import choice_question
-from .car_deal_price import parse_deal_price
+from .car_deal_price import DealPrice, PriceEvidence, read_deal_price
 from .jev_price_executor import (
     _MIN_TERM_CONFIDENCE,
     _UNTRUSTED,
@@ -67,8 +67,9 @@ CAR_PAGE_JS = r"""(() => {
   cards.push({href: a.href, text: (a.innerText || '').slice(0, 2000)});
   if (cards.length >= 60) break;
  }
+ const body = document.body ? document.body.innerText : '';
  return JSON.stringify({url: location.href, title: document.title,
-   text: (document.body ? document.body.innerText : '').slice(0, 20000), cards,
+   text: body.slice(0, 20000), truncated: body.length > 20000, cards,
    signIn: !!document.querySelector('[data-testid*="sign-in-button"]')});
 })()"""
 
@@ -183,7 +184,11 @@ class DealPage:
 def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
     """The deal page's exact total and terms; None when any required part is missing."""
     lines = _lines(text)
-    price = parse_deal_price(lines, currency)
+    price = read_deal_price(lines, currency)
+    return None if isinstance(price, str) else _deal_terms(lines, card, price.price)
+
+
+def _deal_terms(lines: list[str], card: CarCard, price: DealPrice) -> DealPage | None:
     cancellation = next((line for line in lines if re.fullmatch(
         r"Free cancellation(?: up to [1-9][0-9]* (?:hours?|days?) before pick-up)?", line,
     )), None)
@@ -200,7 +205,7 @@ def parse_deal_page(text: str, card: CarCard, currency: str) -> DealPage | None:
     label = "Pick-up and drop-off"
     section = lines[lines.index(label):] if label in lines else []
     times = [(i, _when(line)) for i, line in enumerate(section) if _when(line) is not None]
-    if price is None or cancellation is None or len(times) != 2:
+    if cancellation is None or len(times) != 2:
         return None
     (pick_index, pick_local), (drop_index, drop_local) = times[0], times[1]
     if pick_index + 1 >= len(section) or drop_index + 1 >= len(section):
@@ -247,6 +252,57 @@ async def _read_until(
             return page
         await asyncio.sleep(1)
     return page
+
+
+@dataclass(frozen=True, slots=True)
+class _UnreadDeal:
+    reason: str
+    detail: str
+
+
+async def _read_deal(
+    read: ReadPage, card: CarCard, currency: str, href: str,
+) -> DealPage | _UnreadDeal | PriceExecutionStatus:
+    """Confirm two consecutive complete readings. Never join evidence across polls."""
+    previous: tuple[DealPage, PriceEvidence] | None = None
+    failure = _UnreadDeal("price", "no_snapshot")
+    for attempt in range(_WAIT_SECONDS):
+        if attempt:
+            await asyncio.sleep(1)
+        page = await read()
+        if page is None:
+            previous = None
+            failure = _UnreadDeal("price", "no_snapshot")
+            continue
+        if page.get("title") == "Human Verification":
+            return PriceExecutionStatus.BOT_WALL
+        if page.get("signIn"):
+            return PriceExecutionStatus.SIGNED_OUT
+        # A navigation can briefly return the preceding deal, even on successive polls.
+        if str(page.get("url", "")).partition("#")[0] != href.partition("#")[0]:
+            previous = None
+            failure = _UnreadDeal("price", "deal_changed")
+            continue
+        # The cut can end inside a number, or hide a later contradictory footer.
+        if page.get("truncated"):
+            previous = None
+            failure = _UnreadDeal("price", "truncated")
+            continue
+        lines = _lines(str(page.get("text", "")))
+        price = read_deal_price(lines, currency)
+        if isinstance(price, str):
+            previous = None
+            failure = _UnreadDeal("price", price)
+            continue
+        deal = _deal_terms(lines, card, price.price)
+        if deal is None:
+            failure = _UnreadDeal("terms", "terms_unread")
+        elif (deal, price) == previous:
+            return deal
+        else:
+            failure = _UnreadDeal("price", "unstable")
+        previous = (deal, price) if deal else None
+    return failure
 
 
 async def _class_matches(
@@ -432,28 +488,15 @@ async def run_car_price_check(
             decisions[index] = replace(decisions[index], outcome="blocked")
             return JevPriceRuntimeResult(PriceExecutionStatus.UNSAFE_ACTION,
                                          car_decisions=tuple(decisions))
-        # Wait for a fully parsable deal, not just its "Total" heading: production saw the
-        # heading before the amount and terms had rendered (2026-12-02T13:57Z).
-        deal_page = await _read_until(
-            read_page, lambda value: bool(value.get("signIn")) or parse_deal_page(
-                str(value.get("text", "")), card, currency) is not None,
-        )
-        deal = (parse_deal_page(str(deal_page.get("text", "")), card, currency)
-                if deal_page is not None else None)
-        wall = deal_page is not None and deal_page.get("title") == "Human Verification"
-        if wall or (deal_page and deal_page.get("signIn")):
-            decisions[index] = replace(
-                decisions[index], outcome="bot_wall" if wall else "signed_out",
-            )
-            return JevPriceRuntimeResult(
-                PriceExecutionStatus.BOT_WALL if wall else PriceExecutionStatus.SIGNED_OUT,
-                car_decisions=tuple(decisions),
-            )
-        if deal is None:
+        deal = await _read_deal(read_page, card, currency, href)
+        if isinstance(deal, PriceExecutionStatus):
+            decisions[index] = replace(decisions[index], outcome=deal.value)
+            return JevPriceRuntimeResult(deal, car_decisions=tuple(decisions))
+        if isinstance(deal, _UnreadDeal):
             record("deal_unread")
-            reason = "price" if deal_page and parse_deal_price(
-                _lines(str(deal_page.get("text", ""))), currency) is None else "terms"
-            decisions[index] = replace(decisions[index], outcome="unread", reasons=(reason,))
+            decisions[index] = replace(
+                decisions[index], outcome="unread", reasons=(deal.reason, deal.detail),
+            )
             continue
         rejected = _deal_rejections(booked, card, deal)
         alternative = is_terminal_alternative(booked, deal.offer)

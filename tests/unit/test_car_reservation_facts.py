@@ -233,3 +233,29 @@ def test_each_car_rule_rejects_an_otherwise_matching_offer(changes, reason):
     from booksaver.domain.car_rental import car_offer_rejections
 
     assert car_offer_rejections(booked_facts(), matching_offer(**changes)) == (reason,)
+
+
+def test_car_node_must_match_the_qualified_detail_route():
+    for url in [
+        CAR_URL.replace("cars.booking.com", "example.invalid"),
+        CAR_URL.replace("987654321", "987654322"),
+        CAR_URL + "&action=cancel",
+    ]:
+        node = dict(CAR_APOLLO, bookingUrl=url)
+        assert parse(apollo=node) is None
+        assert parse(url=url) is None
+        assert parse(text="Your booking is cancelled\nBooking number\n1234567890",
+                     apollo=dict(node, reservationStatus="CANCELLED")) is None
+
+
+def test_conflicting_duplicate_price_rejected_even_when_status_agrees():
+    conflicting = dict(CAR_APOLLO, price=dict(CAR_APOLLO["price"], amount=99))
+    assert apollo_cars_by_id([CAR_APOLLO, conflicting, CAR_APOLLO]) == {}
+    assert apollo_cars_by_id([CAR_APOLLO, CAR_APOLLO]) == {"987654321": CAR_APOLLO}
+
+
+def test_bad_dates_do_not_abort_the_remaining_car_reads():
+    payload = parse(apollo=dict(CAR_APOLLO, endDateTime="2027-02-01T18:30:00"))
+    assert payload and payload["car_facts"] == payload["lifecycle"] == "unknown"
+    payload = parse(text=CAR_TEXT.replace("January 25", "January 32"))
+    assert payload and "refundability" not in payload and "refund_deadline" not in payload

@@ -77,6 +77,11 @@ def versus_paid(live: Money, paid: Money) -> str:
 
 
 def failure_text(reason: FailureReason, *, car: bool = False) -> str:
+    if reason.code is FailureCode.OFFER_UNVERIFIED:
+        return f"the offer price or terms could not be verified; {_RETRY}"
+    if reason.code is FailureCode.NO_AVAILABILITY:
+        return ("no matching rental was verified at the booked desk" if car
+                else "no rooms available for your dates")
     if reason.code is FailureCode.NO_EQUIVALENT_OFFER:
         if car:
             return "no matching rental was verified at the booked desk"

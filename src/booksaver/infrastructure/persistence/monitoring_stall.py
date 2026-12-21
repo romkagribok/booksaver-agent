@@ -40,16 +40,30 @@ class SqliteMonitoringStallRepository:
             """
             SELECT r.account_reservation_id, r.property_name, r.eligibility_status,
                    r.eligibility_reasons, r.first_observed_at, r.last_sync_run_id,
-                   (SELECT MAX(h.checked_at) FROM check_history h
-                     WHERE h.booking_id = r.monitoring_booking_id
-                       AND (h.outcome = ? OR h.failure_code = ?)) AS last_conclusive,
-                   r.car_facts
+                   h.checked_at, r.car_facts, h.failure_code,
+                   (SELECT l.failure_code FROM check_history l
+                     WHERE l.booking_id=r.monitoring_booking_id
+                       AND l.reservation_revision=r.snapshot_revision
+                     ORDER BY l.checked_at DESC,l.id DESC LIMIT 1),
+                   (SELECT MAX(old.checked_at) FROM check_history old
+                     WHERE old.booking_id=r.monitoring_booking_id
+                       AND old.reservation_revision IS NULL
+                       AND (old.outcome='success' OR old.failure_code='no_equivalent_offer'))
             FROM account_reservations r
+            LEFT JOIN check_history h ON h.id=(
+                SELECT c.id FROM check_history c
+                JOIN bookings b ON b.booking_id=c.booking_id AND b.user_id=r.user_id
+                WHERE c.booking_id=r.monitoring_booking_id
+                  AND c.reservation_revision=r.snapshot_revision
+                  AND (c.outcome=? OR c.failure_code IN (?,?))
+                ORDER BY c.checked_at DESC,c.id DESC LIMIT 1
+            )
             WHERE r.user_id = ? AND r.remote_lifecycle = 'upcoming' AND r.check_out > ?
             """,
             (
                 CheckOutcome.SUCCESS.value,
                 FailureCode.NO_EQUIVALENT_OFFER.value,
+                FailureCode.NO_AVAILABILITY.value,
                 user_id,
                 today.isoformat(),
             ),
@@ -67,6 +81,10 @@ class SqliteMonitoringStallRepository:
                 first_observed_at=datetime.fromisoformat(row[4]),
                 last_conclusive_at=datetime.fromisoformat(row[6]) if row[6] else None,
                 latest_sync_failed=_sync_blocks_checks(sync, row[5]),
+                negative=FailureCode(row[8]) if row[8] else None,
+                latest_failure=FailureCode(row[9]) if row[9] else None,
+                # Preserve the existing countdown across migration, never infer recovery.
+                legacy_at=datetime.fromisoformat(row[10]) if row[10] else None,
             )
             for row in rows
         )

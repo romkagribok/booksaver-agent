@@ -138,7 +138,8 @@ def browse(pages):
 
     async def read():
         url = visited[-1]
-        return pages(url)
+        page = pages(url)
+        return {"url": url, **page} if page is not None else None
 
     return visited, navigate, read
 
@@ -425,7 +426,7 @@ def test_deal_only_terminal_is_an_alternative_and_unread_strict_deal_is_inconclu
     assert result.status is PriceExecutionStatus.OBSERVED
     assert result.car_decisions[0].outcome == "alternative"
     assert result.car_decisions[1].inconclusive
-    assert result.car_decisions[1].reasons == ("price",)
+    assert result.car_decisions[1].reasons == ("price", "row_unread")
 
 
 def test_one_rejected_deal_and_one_unread_deal_do_not_prove_unavailability():
@@ -479,3 +480,67 @@ def test_negative_cancellation_copy_is_not_positive_evidence():
     text = DEAL.replace("Free cancellation up to 48 hours before pick-up",
                         "Free cancellation is not available")
     assert parse_deal_page(text, card, "EUR") is None
+
+
+def replay_frames(frames):
+    reads = []
+
+    def pages(url):
+        if url != DEAL_HREF:
+            return search_page(url, [(DEAL_HREF, CARD)])
+        reads.append(url)
+        return frames[min(len(reads), len(frames)) - 1]
+
+    result, visited, _ = run(pages)
+    assert len(visited) == 2
+    return result, len(reads)
+
+
+def test_stale_or_clipped_deals_cannot_supply_a_quote():
+    for frame, detail in [
+        (None, "no_snapshot"),
+        ({"url": "", "text": DEAL}, "deal_changed"),
+        ({"url": DEAL_HREF + "stale", "text": DEAL}, "deal_changed"),
+        ({"url": DEAL_HREF + "?variant=2", "text": DEAL}, "deal_changed"),
+        ({"text": DEAL, "truncated": True}, "truncated"),
+        ({"text": DEAL.replace("259.95", "1"), "truncated": True}, "truncated"),
+        ({"text": DEAL.replace("Free cancellation", "Cancellation")}, "terms_unread"),
+    ]:
+        result, reads = replay_frames([frame])
+        assert reads == 25
+        assert result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+        assert result.car_decisions[0].reasons[-1] == detail
+        assert result.car_decisions[0].inconclusive
+
+
+def test_confirmation_restarts_after_stale_changed_or_incomplete_sample():
+    final = {"text": DEAL}
+    for interrupted in [
+        None, {"text": DEAL, "truncated": True}, {"text": "Total"},
+        {"url": DEAL_HREF + "other", "text": DEAL},
+        {"text": DEAL.replace("259.95", "1")},
+        {"text": DEAL.replace("300.10", "299.00")},
+        {"text": DEAL.replace("Snow Chains", "GPS")},
+    ]:
+        result, reads = replay_frames([final, interrupted, final, final])
+        assert reads == 4 and result.status is PriceExecutionStatus.OBSERVED
+        assert result.observation.offers[0].total.amount == Decimal("259.95")
+
+
+def test_final_poll_requires_confirmation_and_late_auth_failure_wins():
+    valid = {"text": DEAL}
+    result, reads = replay_frames([None] * 24 + [valid])
+    assert reads == 25 and result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+    assert result.car_decisions[0].reasons == ("price", "unstable")
+    for stop, status in [
+        ({"signIn": True}, PriceExecutionStatus.SIGNED_OUT),
+        ({"title": "Human Verification"}, PriceExecutionStatus.BOT_WALL),
+    ]:
+        result, reads = replay_frames([valid, stop, valid])
+        assert reads == 2 and result.status is status and result.observation is None
+
+
+def test_changing_early_price_must_not_hide_later_conflict():
+    result, reads = replay_frames([{"text": DEAL}, {"text": DEAL + "\nTotal Approx. €1"}])
+    assert reads == 25 and result.status is PriceExecutionStatus.NO_VALID_OBSERVATION
+    assert result.car_decisions[0].reasons == ("price", "footer_conflict")

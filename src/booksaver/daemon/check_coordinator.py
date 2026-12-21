@@ -103,6 +103,11 @@ from booksaver.infrastructure.notifications.telegram_notifier import TelegramNot
 from booksaver.infrastructure.persistence.encrypted_session_store import (
     EncryptedUserSessionRepository,
 )
+from booksaver.infrastructure.persistence.monitoring_batches import (
+    MonitoringBatch,
+    MonitoringBatches,
+    SqliteCheckCounter,
+)
 from booksaver.infrastructure.persistence.monitoring_stall import SqliteMonitoringStallRepository
 from booksaver.infrastructure.persistence.scheduled_check_slots import (
     SqliteScheduledCheckSlotRepository,
@@ -155,6 +160,7 @@ class AgenticBrowserJobContext:
     cost_micro_usd: int = 0
     inventory_allowance: bool = False
     phase_deadline: datetime | None = None
+    batch: MonitoringBatch | None = None
 
     def start_phase(self, *, now: datetime | None = None, inventory: bool = False) -> None:
         """Freeze one capability's time cap inside the unchanged operation allowance."""
@@ -272,7 +278,7 @@ class CheckCoordinator:
         self._maintenance_disabled_logged = False
         self._inventory_synchronizer = inventory_synchronizer
         self._incident_recorder_factory = incident_recorder_factory
-        self._checks_today = checks_today or DailyCounter()
+        self._checks_today = checks_today or SqliteCheckCounter(self._db_path)
         self._capped_notice_sent_today = capped_notice_sent_today or DailyCounter()
         self._execution_gate = execution_gate or threading.Lock()
         self._agentic_executor_factory = agentic_executor_factory
@@ -561,8 +567,8 @@ class CheckCoordinator:
                 return ScheduledAdmission.STALE
             try:
                 with SqliteStore(self._db_path) as store:
-                    with self._job_scope(identity.user_id, BrowserJobKind.SCHEDULED_SLOT):
-                        self._run_scheduled_user_locked(store, identity.user_id)
+                    batch = MonitoringBatches(store.conn).regular(identity)
+                    self._execute_batch(store, batch, settings)
             finally:
                 self._report_monitoring_stalls(identity.user_id)
                 self._inform_provider_change(identity.user_id)
@@ -574,6 +580,45 @@ class CheckCoordinator:
             return ScheduledAdmission.COMPLETED
         finally:
             self._execution_gate.release()
+
+    def _execute_batch(
+        self, store: SqliteStore, batch: MonitoringBatch, settings: ScheduleSettings,
+    ) -> None:
+        with self._job_scope(batch.user_id, BrowserJobKind.SCHEDULED_SLOT):
+            job = self._current_agentic_job()
+            assert job is not None
+            job.batch = batch
+            self._run_scheduled_user_locked(store, batch.user_id)
+            MonitoringBatches(store.conn).finish(batch, datetime.now(UTC), settings)
+
+    def run_monitoring_retry(self) -> datetime | None:
+        """One coalesced batch per scheduler pass, after due regular slots."""
+        if self._stop_event.is_set():
+            return None
+        now = datetime.now(UTC)
+        with SqliteStore(self._db_path) as store:
+            repo = MonitoringBatches(store.conn)
+            due = repo.next_retry()
+            if due is None or due > now:
+                return due
+            if not self._execution_gate.acquire(blocking=False):
+                return now + timedelta(seconds=30)
+            try:
+                if self._stop_event.is_set():
+                    return None
+                settings = self._config.schedule_settings
+                batch = repo.claim_retry(
+                    datetime.now(UTC), settings,
+                    max_checks=self._config.limits_settings.max_checks_per_user_per_day,
+                    max_cost=self._config.jev_comparison_settings.max_daily_cost_nano_usd,
+                    job_duration=timedelta(seconds=MAX_INVENTORY_SECONDS + MAX_EXECUTOR_SECONDS),
+                )
+                if batch is not None:
+                    self._execute_batch(store, batch, settings)
+                    self._report_monitoring_stalls(batch.user_id)
+                return repo.next_retry()
+            finally:
+                self._execution_gate.release()
 
     def request_immediate(
         self,
@@ -977,23 +1022,7 @@ class CheckCoordinator:
                 # A context is deliberately single-booking: cookies for one
                 # Telegram user can never survive into another user's check.
                 with self._resume_agentic_job(agentic_jobs_by_user.get(user_id)):
-                    with self._browser_factory() as browser:
-                        if self._stop_event.is_set():
-                            break
-                        result = self._run_booking(store, browser, user_id, booking)
-                self._record_post_browser_incidents(result)
-                if (
-                    self._auth_required_notifier is not None
-                    and result.failure_reason is not None
-                    and result.failure_reason.code is FailureCode.AUTH_REQUIRED
-                ):
-                    try:
-                        self._notify_auth_required(user_id)
-                    except Exception:
-                        logger.warning(
-                            "Could not issue Booking.com reconnect notice for user %s",
-                            user_id,
-                        )
+                    self._scheduled_attempt(store, user_id, booking)
 
     def _run_scheduled_user_locked(self, store: SqliteStore, user_id: int) -> None:
         """Synchronize and check bookings for exactly one still-active user."""
@@ -1029,11 +1058,16 @@ class CheckCoordinator:
                 SynchronizationTrigger.SCHEDULED,
             )
         except Exception:
-            logger.exception(
-                "Scheduled inventory synchronization failed for user %s",
-                user_id,
-            )
+            store.conn.rollback()
+            logger.warning("Scheduled inventory synchronization failed for user %s", user_id)
             return
+        job = self._current_agentic_job()
+        batch = job.batch if job else None
+        coverage = MonitoringBatches(store.conn)
+        targets = (
+            coverage.synchronize(batch, report, agentic=used_agentic_inventory)
+            if batch is not None else set()
+        )
         if (
             not used_agentic_inventory
             and report.completeness is not InventoryCompleteness.COMPLETE
@@ -1055,6 +1089,8 @@ class CheckCoordinator:
                 for booking in active_bookings
                 if booking.booking_id in current_run_booking_ids
             ]
+        if batch is not None and batch.retry_number:
+            active_bookings = [b for b in active_bookings if b.booking_id in targets]
         plan = build_check_plan(
             users=[user],
             bookings_by_user={user_id: active_bookings},
@@ -1064,7 +1100,10 @@ class CheckCoordinator:
         history = SqliteCheckHistoryRepository(store)
         for skipped_user_id, booking in plan.skipped:
             if self._is_active_user(store, skipped_user_id):
-                history.add(self._limit_result(booking, "Scheduled check skipped"))
+                skipped = self._limit_result(booking, "Scheduled check skipped")
+                history.add(skipped)
+                if batch is not None:
+                    coverage.record(batch, skipped)
         for capped_user_id in users_needing_capped_notice(
             plan.capped_user_ids, self._capped_notice_sent_today
         ):
@@ -1073,28 +1112,67 @@ class CheckCoordinator:
         for planned_user_id, booking in plan.ordered:
             if self._stop_event.is_set() or not self._is_active_user(store, planned_user_id):
                 break
+            if (
+                bookings.get_owner_user_id(booking.booking_id) != planned_user_id
+                or bookings.get_by_id(booking.booking_id) != booking
+            ):
+                continue
             if not self._checks_today.try_increment(
                 planned_user_id,
                 self._config.limits_settings.max_checks_per_user_per_day,
             ):
-                history.add(self._limit_result(booking, "Scheduled check skipped"))
-                continue
+                result = self._limit_result(booking, "Scheduled check skipped")
+                history.add(result)
+            else:
+                attempt = self._scheduled_attempt(store, planned_user_id, booking)
+                if attempt is None:
+                    break
+                result = attempt
+            if batch is not None:
+                coverage.record(batch, result)
+
+    def _scheduled_attempt(
+        self, store: SqliteStore, user_id: int, booking: Booking,
+    ) -> CheckResult | None:
+        # The monitor commits before notifications and session effects. A later
+        # exception must never turn that committed result into a second failure.
+        watermark = store.conn.execute(
+            "SELECT COALESCE(MAX(id),0) FROM check_history"
+        ).fetchone()[0]
+        try:
             with self._browser_factory() as browser:
                 if self._stop_event.is_set():
-                    break
-                result = self._run_booking(
-                    store,
-                    browser,
-                    planned_user_id,
-                    booking,
-                )
+                    return None
+                result = self._run_booking(store, browser, user_id, booking)
             self._record_post_browser_incidents(result)
             if (
                 self._auth_required_notifier is not None
                 and result.failure_reason is not None
                 and result.failure_reason.code is FailureCode.AUTH_REQUIRED
             ):
-                self._notify_auth_required(planned_user_id)
+                self._notify_auth_required(user_id)
+            return result
+        except Exception:
+            logger.warning("Scheduled check interrupted for user %s", user_id)
+            store.conn.rollback()
+            if not self._is_active_user(store, user_id):
+                return None
+            if SqliteBookingRepository(store).get_owner_user_id(booking.booking_id) != user_id:
+                # A deleted booking does not prevent checking the remaining reservations.
+                return CheckResult.failure(
+                    booking.booking_id, datetime.now(UTC),
+                    FailureReason(FailureCode.CALLER_REVOKED, "Booking is no longer available."),
+                )
+            history = SqliteCheckHistoryRepository(store)
+            committed = history.after_id(booking.booking_id, watermark)
+            if committed is not None:
+                return committed
+            result = CheckResult.failure(
+                booking.booking_id, datetime.now(UTC),
+                FailureReason(FailureCode.INFRASTRUCTURE_FAILURE, "Price check interrupted."),
+            )
+            history.add(result)
+            return result
 
     def _synchronize_user_job(
         self,
@@ -1694,7 +1772,7 @@ class CheckCoordinator:
                     else None
                 )
 
-                def tell_owner(reason: StallReason | None) -> None:
+                def tell_owner(reason: StallReason | None, *, verified: bool = True) -> None:
                     # shortcut: a failed owner line is not retried; add a durable record if
                     # the owner misses lines in practice.
                     if owner_notifier is None or user is None:
@@ -1703,7 +1781,7 @@ class CheckCoordinator:
                     try:
                         owner_notifier.send(*(
                             owner_stall_message(label, reason) if reason is not None
-                            else owner_recovery_message(label)
+                            else owner_recovery_message(label, verified=verified)
                         ))
                     except Exception:
                         logger.warning("Could not tell the owner about user %s's stall", user_id)
@@ -1712,20 +1790,24 @@ class CheckCoordinator:
                     reason = stall_reason(reservation, now)
                     notified_at = notices.get(reservation.reservation_key)
                     conclusive_at = reservation.last_conclusive_at
-                    # A result newer than the notice ended that stall, even if a new one began.
-                    if notified_at is not None and (
-                        reason is None
-                        or (conclusive_at is not None and conclusive_at > notified_at)
-                    ):
-                        notifier.send(*recovery_message(reservation))
-                        stalls.delete(user_id, reservation.reservation_key)
-                        notified_at = None
-                        tell_owner(None)
-                    # Recorded only after delivery, so a failed send retries on the next run.
-                    if reason is not None and notified_at is None:
-                        notifier.send(*stall_message(reservation, reason))
-                        stalls.record(user_id, reservation.reservation_key, reason, now)
-                        tell_owner(reason)
+                    try:
+                        if not self._is_active_user(store, user_id):
+                            return
+                        if notified_at is not None:
+                            if (
+                                reason is None and conclusive_at is not None
+                                and notified_at < conclusive_at <= now
+                            ):
+                                notifier.send(*recovery_message(reservation))
+                                stalls.delete(user_id, reservation.reservation_key)
+                                tell_owner(None, verified=reservation.negative is None)
+                        elif reason is not None:
+                            notifier.send(*stall_message(reservation, reason))
+                            stalls.record(user_id, reservation.reservation_key, reason, now)
+                            tell_owner(reason)
+                    except Exception:
+                        store.conn.rollback()
+                        logger.warning("Could not deliver monitoring notice for user %s", user_id)
         except Exception:
             logger.warning("Could not report monitoring stalls for user %s", user_id, exc_info=True)
 

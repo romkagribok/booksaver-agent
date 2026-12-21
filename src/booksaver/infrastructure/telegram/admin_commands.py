@@ -328,7 +328,7 @@ def _handle_users(
                 usage = usage_provider(user.user_id)
             except Exception:
                 logger.warning("Could not read runtime usage for BookSaver user #%s", user.user_id)
-        usage_label = "Usage today (resets at UTC midnight and daemon restart)"
+        usage_label = "Usage today (resets at UTC midnight)"
         if usage is None:
             lines.append(f"  {usage_label}: unavailable")
         else:

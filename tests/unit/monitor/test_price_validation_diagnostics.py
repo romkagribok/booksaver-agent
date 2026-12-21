@@ -217,3 +217,15 @@ def test_diagnostic_builder_failure_does_not_change_success(monkeypatch, caplog)
     assert any(event.kind is TraceKind.CHECK_RESULT for event in trace.events)
     assert "diagnostics unavailable: RuntimeError" in caplog.text
     assert "sensitive observed text" not in caplog.text
+
+
+def test_possible_match_with_unverified_total_prevents_a_conclusive_negative() -> None:
+    offer = _outcome().result.offers[0]
+    uncertain = replace(offer, all_in=AllInEvidence.UNKNOWN)
+    different = replace(offer, room_label="Other room")
+    for offers in ((uncertain,), (uncertain, different)):
+        result, _, _ = _run(_with_offers(offers))
+        assert result.failure_reason.code is FailureCode.OFFER_UNVERIFIED
+        assert result.live_price is None
+    result, _, _ = _run(_with_offers((uncertain, offer)))
+    assert result.live_price == offer.total

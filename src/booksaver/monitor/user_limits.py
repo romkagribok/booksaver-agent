@@ -12,15 +12,9 @@ Clock = Callable[[], datetime]
 
 
 class DailyCounter:
-    """In-memory per-key counter that resets at UTC midnight (US-031).
+    """In-memory UTC counter for notices and injected test clocks.
 
-    Lives for the lifetime of the daemon process; a restart loses today's
-    counts. That's an accepted trade-off, not an oversight — these are safety
-    nets against runaway usage, not billing-grade accounting, and a restart
-    already interrupts any in-flight checks (ADR-003, stdlib-first: no extra
-    dependency or schema bump just to persist a rough daily counter across
-    restarts). A small counter table would be a clean additive follow-up if
-    daemon uptime turns out to be too short for this to hold in practice.
+    Production check admissions use SqliteCheckCounter to survive restarts (ADR-075).
     """
 
     def __init__(self, clock: Clock = lambda: datetime.now(UTC)) -> None:

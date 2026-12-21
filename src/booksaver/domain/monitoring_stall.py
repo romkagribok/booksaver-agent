@@ -7,23 +7,28 @@ from datetime import datetime, timedelta
 from enum import Enum
 
 from booksaver.domain.account_sync import EligibilityReason, EligibilityStatus
+from booksaver.domain.check_result import FailureCode
 
 STALL_AFTER = timedelta(hours=24)
 
 # Reasons a change or an unreadable page can cause; every other reason is ineligible by design.
-_HOLD_REASONS = frozenset({
-    EligibilityReason.MISSING_BOOKED_TOTAL,
-    EligibilityReason.MISSING_ROOM_TYPE,
-    EligibilityReason.MISSING_OCCUPANCY,
-    EligibilityReason.REFUNDABILITY_UNKNOWN,
-    EligibilityReason.MISSING_CAR_FACTS,
-})
+_HOLD_REASONS = frozenset(
+    {
+        EligibilityReason.MISSING_BOOKED_TOTAL,
+        EligibilityReason.MISSING_ROOM_TYPE,
+        EligibilityReason.MISSING_OCCUPANCY,
+        EligibilityReason.REFUNDABILITY_UNKNOWN,
+        EligibilityReason.MISSING_CAR_FACTS,
+    }
+)
 
 
 class StallReason(Enum):
     SYNC_FAILING = "sync_failing"
     TOTAL_UNCONFIRMED = "total_unconfirmed"
     CHECKS_FAILING = "checks_failing"
+    UNVERIFIABLE = "unverifiable"
+    LIMITED = "limited"
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +40,9 @@ class MonitoredReservation:
     first_observed_at: datetime
     last_conclusive_at: datetime | None
     latest_sync_failed: bool
+    negative: FailureCode | None = None
+    latest_failure: FailureCode | None = None
+    legacy_at: datetime | None = None
 
 
 def is_monitored(reservation: MonitoredReservation) -> bool:
@@ -51,6 +59,7 @@ def stall_reason(reservation: MonitoredReservation, now: datetime) -> StallReaso
     since = max(
         reservation.first_observed_at,
         reservation.last_conclusive_at or reservation.first_observed_at,
+        reservation.legacy_at or reservation.first_observed_at,
     )
     if now - since < STALL_AFTER:
         return None
@@ -58,6 +67,14 @@ def stall_reason(reservation: MonitoredReservation, now: datetime) -> StallReaso
         return StallReason.SYNC_FAILING
     if reservation.eligibility is not EligibilityStatus.ELIGIBLE:
         return StallReason.TOTAL_UNCONFIRMED
+    if reservation.latest_failure in (FailureCode.OFFER_UNVERIFIED, FailureCode.EXTRACTION_FAILED):
+        return StallReason.UNVERIFIABLE
+    if reservation.latest_failure in (
+        FailureCode.BUDGET_EXCEEDED,
+        FailureCode.USER_CHECK_LIMIT_REACHED,
+        FailureCode.DAILY_COST_LIMIT,
+    ):
+        return StallReason.LIMITED
     return StallReason.CHECKS_FAILING
 
 
@@ -72,7 +89,8 @@ _MISSING_LABELS = {
 
 def _missing(reservation: MonitoredReservation) -> str:
     labels = [
-        label for reason, label in _MISSING_LABELS.items()
+        label
+        for reason, label in _MISSING_LABELS.items()
         if reason in reservation.eligibility_reasons
     ] or ["booked total", "refund terms"]
     return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " or " + labels[-1]
@@ -87,6 +105,8 @@ def stall_message(reservation: MonitoredReservation, reason: StallReason) -> tup
             "Booking.com, so it can't check it for savings."
         ),
         StallReason.CHECKS_FAILING: "Its price checks keep failing.",
+        StallReason.UNVERIFIABLE: "BookSaver could not verify the offer price or terms.",
+        StallReason.LIMITED: "The latest check reached a limit.",
     }[reason]
     return (
         f"BookSaver: {name} isn't being checked",
@@ -97,6 +117,13 @@ def stall_message(reservation: MonitoredReservation, reason: StallReason) -> tup
 
 def recovery_message(reservation: MonitoredReservation) -> tuple[str, str]:
     name = reservation.property_name
+    if reservation.negative is not None:
+        finding = (
+            "No availability was found for your dates."
+            if reservation.negative is FailureCode.NO_AVAILABILITY
+            else "No matching offer was found."
+        )
+        return f"BookSaver: {name} is being checked again", f"Checks resumed. {finding}"
     return (
         f"BookSaver: {name} is being checked again",
         f"Price checks for {name} are working again.",
@@ -107,6 +134,8 @@ _OWNER_CAUSES = {
     StallReason.SYNC_FAILING: "their reservations can't be read from their account",
     StallReason.TOTAL_UNCONFIRMED: "a reservation's booking facts can't be confirmed",
     StallReason.CHECKS_FAILING: "price checks keep failing",
+    StallReason.UNVERIFIABLE: "offer evidence could not be verified",
+    StallReason.LIMITED: "a check limit was reached",
 }
 
 
@@ -119,7 +148,16 @@ def owner_stall_message(user_label: str, reason: StallReason) -> tuple[str, str]
     )
 
 
-def owner_recovery_message(user_label: str) -> tuple[str, str]:
+def owner_recovery_message(
+    user_label: str,
+    *,
+    verified: bool = True,
+) -> tuple[str, str]:
+    if not verified:
+        return (
+            f"BookSaver: {user_label}'s reservation is being checked again",
+            f"Checks resumed for {user_label} with no matching offer. They were told.",
+        )
     return (
         f"BookSaver: {user_label}'s reservation is being checked again",
         f"A stalled reservation for {user_label} has a verified price again. They were told.",

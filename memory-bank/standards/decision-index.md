@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-12-17T15:07:56Z
-total_decisions: 72
+last_updated: 2026-12-21T01:39:33Z
+total_decisions: 73
 ---
 
 # Decision Index
@@ -17,6 +17,14 @@ Use this to find relevant prior decisions when working on related features.
 ---
 
 ## Decisions
+
+### ADR-075: Preserve evidence and bound monitoring retries
+- **Status**: accepted
+- **Date**: 2026-12-21T01:39:33Z
+- **Bolt**: 135-monitoring-recovery
+- **Path**: `bolts/135-monitoring-recovery/adr-075-monitoring-recovery.md`
+- **Summary**: Separate price evidence from slot completion and reserve up to two daily retries through the existing coordinator.
+- **Read when**: Changing conclusive prices, notices, coverage, scheduling, quota or recovery behavior.
 
 ### ADR-072: Report same-airport terminal alternatives separately
 - **Status**: accepted

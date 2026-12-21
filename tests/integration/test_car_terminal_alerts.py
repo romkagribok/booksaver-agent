@@ -1,9 +1,11 @@
 """Replay a signed-in car search through validation, SQLite and owner notifications."""
 
+import asyncio
 import json
 from types import SimpleNamespace
 
 import pytest
+from playwright.sync_api import sync_playwright
 
 from booksaver.application.async_runner import AsyncLoopRunner
 from booksaver.application.browser_executor import (
@@ -14,8 +16,12 @@ from booksaver.application.browser_executor import (
 from booksaver.application.savings_pipeline import NotificationDispatcher, SavingsPipeline
 from booksaver.domain.check_result import FailureCode
 from booksaver.domain.value_objects import Money
+from booksaver.infrastructure.browser import car_price_runtime
 from booksaver.infrastructure.browser.car_price_runtime import run_car_price_check
-from booksaver.infrastructure.browser.jev_price_executor import JevPriceBrowserExecutor
+from booksaver.infrastructure.browser.jev_price_executor import (
+    JevBudgetStop,
+    JevPriceBrowserExecutor,
+)
 from booksaver.infrastructure.persistence.sqlite_store import (
     SqliteAccountReservationRepository,
     SqliteBookingRepository,
@@ -29,8 +35,17 @@ from booksaver.monitor.failure_tracker import FailureTracker
 from booksaver.monitor.search_check_job import BookingComSearchMonitor
 from tests.integration.test_car_bookings_persistence import _reconcile
 from tests.unit.savings.test_pipeline import FakeNotifier
+from tests.unit.test_car_deal_price import MOBILE_CHARGE
 from tests.unit.test_car_price_runtime import CARD, DEAL, DEAL_HREF, Decider, browse, search_page
 from tests.unit.test_car_reservation_facts import car_observation
+
+
+@pytest.fixture(autouse=True)
+def simulated_polls(monkeypatch):
+    async def no_sleep(seconds):
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(car_price_runtime, "asyncio", SimpleNamespace(sleep=no_sleep))
 
 
 def _deal(terminal, amount):
@@ -231,3 +246,71 @@ def test_partial_check_cannot_erase_a_previous_strict_opportunity(tmp_path):
         assert pipeline.process([result]) == []
         assert len(notified.sent) == 1
         assert repo.get_current_for_booking(first.booking_id) == savings[0]
+
+
+def test_mobile_breakdown_sends_both_alternatives_but_saves_only_exact(tmp_path):
+    def mobile(terminal):
+        card, terms = _deal(terminal, "190.00")
+        body = terms.split("Car price breakdown")[0] + "\n".join(MOBILE_CHARGE)
+        return card, body
+
+    result, savings, sent, trace = _check(tmp_path, [
+        _deal("", "185.00"), mobile(" T2"), mobile(" T3"),
+    ])
+    assert result.live_price == Money.of("185.00", "EUR")
+    assert len(savings) == 1 and len(sent) == 3
+    assert trace["terminal_alternative_count"] == 2
+    assert all(item["reward_applied"] is None for item in trace["car_cards"])
+    assert [item["selection"] for item in trace["offers"]] == [
+        "selected", "terminal_alternative", "terminal_alternative",
+    ]
+
+
+def test_cut_inside_a_number_never_reaches_savings_or_notifier(tmp_path, monkeypatch):
+    body = DEAL.split("Car price breakdown")[0].ljust(19990, "x") + "\nTotal: €100\nContinue"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(offline=True)
+        page.set_content("<pre>" + body + "</pre>")
+        snapshot = car_price_runtime.decode_page(page.evaluate(car_price_runtime.CAR_PAGE_JS))
+        browser.close()
+    assert snapshot["text"].endswith("€1") and snapshot["truncated"] is True
+    original = Replay.page
+
+    def clipped(self, url):
+        if url in self.deals:
+            return {**snapshot, "url": url}
+        return original(self, url)
+
+    monkeypatch.setattr(Replay, "page", clipped)
+    result, savings, sent, trace = _check(tmp_path, [(CARD, body)])
+    assert result.failure_reason.code is FailureCode.EXTRACTION_FAILED
+    assert result.live_price is None and not savings and not sent
+    assert trace["car_cards"][0]["reasons"] == ["price", "truncated"]
+
+
+def test_unread_price_trace_has_only_fixed_codes(tmp_path):
+    payload = DEAL + "\nTotal: €1\nPRIVATE_SENTINEL"
+    result, savings, sent, trace = _check(tmp_path, [(CARD, payload)])
+    assert result.failure_reason.code is FailureCode.EXTRACTION_FAILED
+    assert not savings and not sent and "PRIVATE_SENTINEL" not in json.dumps(trace)
+    assert trace["car_cards"][0]["reasons"] == ["price", "footer_conflict"]
+
+
+@pytest.mark.parametrize("failure", [FailureCode.TIMEOUT, FailureCode.BUDGET_EXCEEDED])
+def test_stop_during_confirmation_never_promotes_the_first_sample(tmp_path, monkeypatch, failure):
+    async def stop(seconds):
+        if failure is FailureCode.BUDGET_EXCEEDED:
+            raise JevBudgetStop("budget exhausted")
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(car_price_runtime.asyncio, "sleep", stop)
+    original = AsyncLoopRunner.run
+
+    def bounded_run(self, operation, *, timeout):
+        return original(self, operation, timeout=min(1, timeout))
+
+    monkeypatch.setattr(AsyncLoopRunner, "run", bounded_run)
+    result, savings, sent, _ = _check(tmp_path, [(CARD, DEAL)])
+    assert result.failure_reason.code is failure
+    assert result.live_price is None and not savings and not sent

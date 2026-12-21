@@ -14,6 +14,7 @@ from booksaver.application.ports import CheckHistoryRepository, CheckTraceReposi
 from booksaver.domain.browser_executor import (
     ExecutionLimits,
     PriceExecutionStatus,
+    RefundabilityEvidence,
     ValidationRejection,
 )
 from booksaver.domain.browser_resilience import TerminalBrowserDiagnosis
@@ -165,26 +166,38 @@ class BookingComSearchMonitor:
                 outcome.result.status,
                 outcome.validation.rejection,
             )
+            if (
+                outcome.validation.rejection
+                is ValidationRejection.NO_COMPLETE_REFUNDABLE_ALL_IN_OFFER
+                and outcome.result.offers
+                and booking.car_facts is None
+                and all(
+                    offer.refundability is RefundabilityEvidence.EXPLICIT_NONREFUNDABLE
+                    for offer in outcome.result.offers
+                )
+            ):
+                code = FailureCode.NO_EQUIVALENT_OFFER
+            if code is FailureCode.NO_AVAILABILITY and booking.car_facts is not None:
+                # A completed rental scan can exclude all offers on terms alone.
+                code = FailureCode.NO_EQUIVALENT_OFFER
             rejection = (
                 outcome.validation.rejection.value
                 if outcome.validation.rejection is not None
                 else outcome.result.status.value
             )
-            return CheckResult.failure(
-                booking.booking_id,
-                now,
-                FailureReason(
-                    code,
-                    (
-                        "No equivalent car rental is on offer from the same supplier."
-                        if booking.car_facts is not None
-                        else "The property shows no availability for these dates."
-                    )
-                    if outcome.result.status is PriceExecutionStatus.UNAVAILABLE
-                    else "This check could not verify a matching offer: "
-                    f"{rejection}. See the check trace for evidence rejection reasons.",
-                ),
-            )
+            if code is FailureCode.NO_AVAILABILITY:
+                detail = "The property shows no availability for these dates."
+            elif code is FailureCode.NO_EQUIVALENT_OFFER:
+                detail = (
+                    "No equivalent car rental is on offer from the same supplier."
+                    if booking.car_facts is not None else "Only non-refundable rates were found."
+                )
+            else:
+                detail = (
+                    f"This check could not verify a matching offer: {rejection}. "
+                    "See the check trace for evidence rejection reasons."
+                )
+            return CheckResult.failure(booking.booking_id, now, FailureReason(code, detail))
 
         candidates: list[OfferCandidate] = []
         for offer in outcome.validation.accepted_offers:
@@ -215,7 +228,9 @@ class BookingComSearchMonitor:
             )
         alternatives = outcome.validation.alternatives
         if not candidates and alternatives:
-            incomplete = any(d.inconclusive for d in outcome.result.car_decisions)
+            incomplete = outcome.validation.rejected_offer_count > 0 or any(
+                d.inconclusive for d in outcome.result.car_decisions
+            )
             result = CheckResult.failure(
                 booking.booking_id, now,
                 FailureReason(
@@ -226,6 +241,22 @@ class BookingComSearchMonitor:
             )
             return replace(result, car_alternatives=alternatives)
         if selection.chosen is None:
+            # A proven mismatch cannot rule out an unreadable second rate.
+            if outcome.validation.rejected_offer_count or any(
+                reason not in {
+                    ExclusionReason.ROOM_MISMATCH,
+                    ExclusionReason.MEAL_PLAN_WORSE,
+                    ExclusionReason.NOT_REFUNDABLE,
+                }
+                for _, reason in selection.excluded
+            ):
+                return CheckResult.failure(
+                    booking.booking_id, now,
+                    FailureReason(
+                        FailureCode.OFFER_UNVERIFIED,
+                        f"Could not verify all possible matches. {selection.exclusion_summary()}",
+                    ),
+                )
             return CheckResult.failure(
                 booking.booking_id,
                 now,
@@ -285,7 +316,7 @@ class BookingComSearchMonitor:
             ValidationRejection.AUTHENTICATION_REQUIRED: FailureCode.AUTH_REQUIRED,
             ValidationRejection.CURRENCY_MISMATCH: FailureCode.CURRENCY_MISMATCH,
             ValidationRejection.NO_COMPLETE_REFUNDABLE_ALL_IN_OFFER: (
-                FailureCode.NO_EQUIVALENT_OFFER
+                FailureCode.OFFER_UNVERIFIED
             ),
             ValidationRejection.EXECUTION_LIMIT_BREACH: FailureCode.BUDGET_EXCEEDED,
             ValidationRejection.QUERY_EVIDENCE_INCOMPLETE: FailureCode.EXTRACTION_FAILED,
@@ -298,7 +329,7 @@ class BookingComSearchMonitor:
             PriceExecutionStatus.MFA_REQUIRED: FailureCode.AUTH_REQUIRED,
             PriceExecutionStatus.CAPTCHA: FailureCode.BOT_WALL,
             PriceExecutionStatus.BOT_WALL: FailureCode.BOT_WALL,
-            PriceExecutionStatus.UNAVAILABLE: FailureCode.NO_EQUIVALENT_OFFER,
+            PriceExecutionStatus.UNAVAILABLE: FailureCode.NO_AVAILABILITY,
             PriceExecutionStatus.UNSAFE_ACTION: FailureCode.BLOCKED_ACTION,
             PriceExecutionStatus.PROVIDER_FAILURE: FailureCode.PROVIDER_UNAVAILABLE,
             PriceExecutionStatus.BUDGET_EXHAUSTED: FailureCode.BUDGET_EXCEEDED,
@@ -377,4 +408,9 @@ class BookingComSearchMonitor:
 
     def _record(self, result: CheckResult) -> None:
         self._history.add(result)
-        self._failures.after_check(result.booking_id, succeeded=result.outcome.value == "success")
+        self._failures.after_check(
+            result.booking_id,
+            succeeded=result.failure_reason is None or result.failure_reason.code in (
+                FailureCode.NO_EQUIVALENT_OFFER, FailureCode.NO_AVAILABILITY,
+            ),
+        )

@@ -206,7 +206,7 @@ class TestUsersListing:
 
         assert f"User #{user.user_id} (no @username)" in sent[0][1]
         assert "99112233" not in sent[0][1]
-        assert "Usage today (resets at UTC midnight and daemon restart): unavailable" in sent[0][1]
+        assert "Usage today (resets at UTC midnight): unavailable" in sent[0][1]
         assert "checks=0" not in sent[0][1]
 
     def test_allowlisted_aggregate_uses_sql_counts_and_hides_exact_data(
@@ -296,7 +296,7 @@ class TestUsersListing:
 
         router.dispatch(_cmd(chat_id=OWNER_CHAT_ID, args="users"))
 
-        assert "Usage today (resets at UTC midnight and daemon restart): unavailable" in sent[0][1]
+        assert "Usage today (resets at UTC midnight): unavailable" in sent[0][1]
 
 
 class TestRevoke:

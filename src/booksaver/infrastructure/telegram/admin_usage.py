@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class AdminUsageSnapshot:
-    """Actual in-memory usage counters for one BookSaver user."""
+    """Daily check usage for one BookSaver user."""
 
     checks_today: int
 

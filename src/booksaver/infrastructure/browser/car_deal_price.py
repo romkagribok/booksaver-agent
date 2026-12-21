@@ -16,7 +16,7 @@ _ROW = re.compile(
     r"^(total rental price|total|car rental (?:charge|price)|booking reward)(?=$|:| )(.*)$",
     re.IGNORECASE,
 )
-_PRICE_START = re.compile(r"^(?:[-−+(\d$€£¥₹]|[A-Z]{1,2}\$|[A-Z]{3}\b|approx\b)")
+_PRICE_START = re.compile(r"^(?:[-−+(\d$€£¥₹]|[A-Z]{1,2}\$|[A-Z]{3}\b)")
 _APPROX = re.compile(r"^approx(?:imately)?\.?(?= |$) *", re.IGNORECASE)
 _AMOUNT_PAIR = re.compile(r"([^()]+?)(?: *\(([^()]+)\))?")
 _CHARGE_CURRENCY = re.compile(r"\bYou['’]ll pay in ([A-Z]{3})\b")
@@ -43,6 +43,16 @@ class _RowPrice:
         if self.equivalent is not None:
             results[self.equivalent.currency] = self.equivalent.amount
         return results
+
+
+@dataclass(frozen=True, slots=True)
+class PriceEvidence:
+    """Keep component amounts in memory only, to detect changes between samples."""
+
+    price: DealPrice
+    charge: _RowPrice | None
+    reward: _RowPrice | None
+    total: _RowPrice
 
 
 def _signed_text(value: str) -> str:
@@ -96,6 +106,59 @@ def _price_section(lines: list[str]) -> tuple[int, int]:
     return start, end
 
 
+def _mobile_charge_rows(
+    lines: list[str], start: int, end: int, currency: str,
+) -> dict[int, _RowPrice] | str:
+    """Resolve bare dollars only in the witnessed EUR display / USD payment breakdown."""
+    if not start or currency != "EUR" or end - start < 3:
+        return {}
+    label, display, dollars = lines[start:start + 3]
+    if (label.casefold() != "car rental charge" or not display.startswith("€")
+            or not dollars.startswith("$")):
+        return {}
+
+    has_reward = start + 3 < end and lines[start + 3].casefold() == "booking reward"
+    notice = start + (6 if has_reward else 3)
+    if notice + 3 >= end:
+        return "row_unread"
+    note, total, approx, amount = lines[notice:notice + 4]
+    if (_CHARGE_CURRENCY.findall(note) != ["USD"] or _APPROX_NOTE.findall(note) != ["EUR"]
+            or re.search(r"[0-9$€£]", note)):
+        return "charge_conflict"
+    if (total.casefold() not in {"total", "total rental price"}
+            or not _APPROX.fullmatch(approx) or not amount.startswith("€")):
+        return "row_unread"
+
+    charge = _amount(dollars, "USD", reward=False)
+    shown = _amount(display, currency, reward=False)
+    final = _amount(amount, currency, reward=False)
+    if charge is None or shown is None or final is None:
+        return "row_unread"
+    rows = {start: _RowPrice(shown, charge, True)}
+    if not has_reward:
+        return rows if shown == final else "row_conflict"
+
+    # The caption states a percentage, never a second monetary amount.
+    description, deduction = lines[start + 4:start + 6]
+    rate = re.fullmatch(r"[^\d%$€£]{0,150}(\d{1,2}(?:\.\d{1,2})?)% off\b"
+                        r"[^\d%$€£]{0,150}", description, re.I)
+    if (not rate or not re.search(r"\bBooking\.com\b", description, re.I)
+            or re.search(r"\b(?:up to|not|excluded|unavailable)\b", description, re.I)
+            or not deduction.startswith(("-", "−"))
+            or not _signed_text(deduction).startswith("$")):
+        return "row_unread"
+    discount = _amount(deduction, "USD", reward=True)
+    fraction = Decimal(rate[1]) / 100
+    # Check the percentage independently in each currency. Two rounded display rows
+    # can differ by a cent. Never derive a total or an exchange rate.
+    if (not fraction or discount is None or final.amount >= shown.amount
+            or abs(charge.amount * fraction - discount.amount) > Decimal("0.005")
+            or abs(shown.amount * (1 - fraction) - final.amount) > Decimal("0.01")):
+        return "reward_conflict"
+    rows[start + 3] = _RowPrice(discount, None, False)
+    return rows
+
+
 def _included_reward(rows: dict[str, _RowPrice]) -> bool | None:
     charge, reward = rows.get("car rental charge"), rows.get("booking reward")
     if charge is None or reward is None:
@@ -112,8 +175,17 @@ def _included_reward(rows: dict[str, _RowPrice]) -> bool | None:
 
 def parse_deal_price(lines: list[str], currency: str) -> DealPrice | None:
     """Read an explicitly displayed final total and its currency and reward evidence."""
+    result = read_deal_price(lines, currency)
+    return result.price if isinstance(result, PriceEvidence) else None
+
+
+def read_deal_price(lines: list[str], currency: str) -> PriceEvidence | str:
+    """Return a verified price or a fixed rejection code. Never echo page content."""
     lines = [" ".join(line.split()) for line in lines if line.strip()]
     start, end = _price_section(lines)
+    mobile = _mobile_charge_rows(lines, start, end, currency)
+    if isinstance(mobile, str):
+        return mobile
     other_totals: list[_RowPrice] = []
     rows: dict[str, _RowPrice] = {}
     for index, line in enumerate(lines):
@@ -121,7 +193,8 @@ def parse_deal_price(lines: list[str], currency: str) -> DealPrice | None:
         if match is None:
             continue
         label, tail = match[1].casefold(), match[2].strip()
-        if tail and not tail.startswith(":") and _PRICE_START.match(tail) is None:
+        if (tail and not tail.startswith(":") and not _PRICE_START.match(tail)
+                and not _APPROX.match(tail)):
             continue
         if label == "car rental price":
             label = "car rental charge"
@@ -130,10 +203,12 @@ def parse_deal_price(lines: list[str], currency: str) -> DealPrice | None:
         outside = index < start or index >= end
         if outside and label != "total":
             continue
-        row = _row_price(lines, index, tail.removeprefix(":").strip(), currency,
-                         reward=label == "booking reward")
+        row = mobile.get(index) or _row_price(
+            lines, index, tail.removeprefix(":").strip(), currency,
+            reward=label == "booking reward",
+        )
         if row is None:
-            return None
+            return "row_unread"
         if outside:
             other_totals.append(row)
             continue
@@ -142,34 +217,39 @@ def parse_deal_price(lines: list[str], currency: str) -> DealPrice | None:
                                      or (previous.equivalent is not None
                                          and row.equivalent is not None
                                          and previous.equivalent != row.equivalent)):
-            return None
+            return "row_conflict"
         if previous is not None:
             row = _RowPrice(row.primary, row.equivalent or previous.equivalent,
                             row.approximate or previous.approximate)
         rows[label] = row
 
     total = rows.get("total")
-    if total is None or currency not in total.amounts:
-        return None
+    if total is None:
+        return "missing_total"
+    if currency not in total.amounts:
+        return "foreign_total"
     # A sticky footer can repeat the total. Never let it override or contradict the breakdown.
     for other in other_totals:
         if any(total.amounts.get(code) != value for code, value in other.amounts.items()):
-            return None
+            return "footer_conflict"
     reward_applied = _included_reward(rows)
+    if mobile and total.equivalent is not None:
+        return "row_conflict"
     if reward_applied is False:
-        return None
+        return "reward_conflict"
     charges = {charge for line in lines for charge in _CHARGE_CURRENCY.findall(line)}
     if len(charges) > 1:
-        return None
+        return "charge_conflict"
     charge_currency = next(iter(charges), total.primary.currency)
     if total.equivalent is not None and charge_currency not in total.amounts:
-        return None
+        return "charge_conflict"
     approximate = (
         total.approximate
         or charge_currency != currency
         or total.primary.currency != currency
         or any(currency in _APPROX_NOTE.findall(line) for line in lines)
     )
-    return DealPrice(Money(total.amounts[currency], currency),
-                     charge_currency if charge_currency != currency else None,
-                     reward_applied, approximate)
+    price = DealPrice(Money(total.amounts[currency], currency),
+                      charge_currency if charge_currency != currency else None,
+                      reward_applied, approximate)
+    return PriceEvidence(price, rows.get("car rental charge"), rows.get("booking reward"), total)
