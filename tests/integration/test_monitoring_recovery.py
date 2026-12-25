@@ -20,6 +20,7 @@ from booksaver.infrastructure.persistence.sqlite_store import SqliteStore
 from tests.integration import test_car_bookings_persistence as fixtures
 from tests.unit import test_browser_executor as fake
 from tests.unit.daemon import test_check_coordinator as helpers
+from tests.unit.daemon.test_check_coordinator import _failed_batches
 
 
 class Market:
@@ -165,6 +166,11 @@ class Market:
             is cc.ScheduledAdmission.COMPLETED
         )
 
+    def failed(self, count=3):
+        with SqliteStore(self.db) as store:
+            _failed_batches(store, self.uid, count)
+            store.conn.commit()
+
     def counts(self):
         with SqliteStore(self.db) as store:
             return Counter(
@@ -182,22 +188,28 @@ def market(tmp_path, monkeypatch):
 
 
 def test_partial_slots_report_seven_dispositions_and_deduplicate_on_restart(market):
-    first, second = market.plan((0, 3))
+    first, second, third = market.plan((0, 3, 6))
     market.visible = market.rows[:5]
     market.run(first)
     assert market.counts() == {"unverifiable": 4, "no_availability": 1, "unseen": 2}
-    assert len(market.messages) == 6
-    assert sum("can't read" in body for _, body in market.messages) == 2
-    assert sum("could not verify" in body for _, body in market.messages) == 4
+    assert market.messages == []  # One failed batch is a one-off, even after a long pause.
     market.restart()
     assert market.co.checks_today[market.uid] == 5
     market.visible = market.rows[:3]
     market.run(second)
     assert market.counts() == {"unverifiable": 3, "unseen": 4}
     assert market.co.checks_today[market.uid] == len(market.calls) == 8
+    assert market.messages == []
+    market.run(third)
+    assert len(market.messages) == 6  # The hotel with no availability never alerts.
+    assert not any("Hotel 4" in subject for subject, _ in market.messages)
+    assert sum("can't read" in body for _, body in market.messages) == 3
+    assert sum("could not verify" in body for _, body in market.messages) == 3
+    market.restart()
+    market.co._report_monitoring_stalls(market.uid)
     assert len(market.messages) == 6
     with SqliteStore(market.db) as store:
-        assert store.conn.execute("SELECT COUNT(*) FROM check_history").fetchone()[0] == 8
+        assert store.conn.execute("SELECT COUNT(*) FROM check_history").fetchone()[0] == 11
         assert not cc.SqliteSavingsRepository(store).list_current_for_user(market.uid)
 
 
@@ -232,6 +244,7 @@ def test_delivery_failure_isolated_and_only_fresh_negative_recovers(market, monk
             raise RuntimeError
         market.messages.append((subject, body))
 
+    market.failed()
     monkeypatch.setattr(cc.TelegramNotifier, "send", fail_once)
     market.co._report_monitoring_stalls(market.uid)
     assert len(market.messages) == 7
@@ -351,6 +364,7 @@ def test_retry_is_retired_without_spend_when_superseded_or_blocked(market, block
 
 
 def test_upgrade_keeps_legacy_evidence_out_of_recovery_and_seeds_daily_count(market):
+    market.failed()
     market.co._report_monitoring_stalls(market.uid)
     with SqliteStore(market.db) as store:
         conn = store.conn
@@ -432,6 +446,7 @@ def test_crash_after_retry_claim_does_not_replay_and_purge_is_scoped(market):
 
 
 def test_revision_mismatch_cannot_close_a_stall(market):
+    market.failed()
     market.co._report_monitoring_stalls(market.uid)
     assert len(market.messages) == 7
     with SqliteStore(market.db) as store:
@@ -454,6 +469,7 @@ def test_complete_sync_mixed_failures_and_budget_do_not_qualify_for_same_retries
         return fake.PriceExecutionResult(fake.PriceExecutionStatus.BUDGET_EXHAUSTED)
 
     market.execute = outcomes
+    market.failed(2)
     market.run(market.plan()[0])
     assert market.counts() == {"limited": 5, "failed": 2}
     with SqliteStore(market.db) as store:

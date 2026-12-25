@@ -1544,7 +1544,7 @@ def test_agentic_price_exhausted_shared_allowance_reports_budget(
         job_id="agentic-exhausted-shared-budget",
         deadline=datetime.now(UTC) + timedelta(minutes=3),
         job_limit_micro_usd=config.agent_settings.max_job_cost_micro_usd,
-        total_actions=15,
+        cost_micro_usd=config.agent_settings.max_job_cost_micro_usd,
     )
 
     with SqliteStore(tmp_path / "booksaver.db") as store:
@@ -1905,7 +1905,7 @@ def test_shutdown_between_phases_prevents_price_dispatch(tmp_path, entry, stop_d
     assert len(closed) == len(opened)
 
 
-@pytest.mark.parametrize("inventory_elapsed,expected_price_seconds", [(140, 180), (330, 30)])
+@pytest.mark.parametrize("inventory_elapsed,expected_price_seconds", [(140, 180), (330, 180)])
 def test_real_price_admission_starts_fixed_phase_after_long_inventory(
     tmp_path, monkeypatch, inventory_elapsed, expected_price_seconds,
 ):
@@ -1955,9 +1955,25 @@ def test_real_price_admission_starts_fixed_phase_after_long_inventory(
     assert expected_price_seconds - 1 <= limits.timeout_seconds <= expected_price_seconds
     assert limits.deadline <= context.deadline
     assert limits.deadline <= now + timedelta(seconds=expected_price_seconds + 1)
-    assert limits.max_actions == 11
-    assert limits.max_computer_use_actions == 4
+    assert limits.max_actions == 15
+    assert limits.max_computer_use_actions == 6
     assert limits.max_job_cost == UsdAmount(750_000)
+
+
+def _failed_batches(store: Any, user_id: int, count: int = 3) -> None:
+    """Earlier scheduled batches that gave no conclusive result for any reservation."""
+    for index in range(count):
+        batch = store.conn.execute(
+            "INSERT INTO monitoring_batches (user_id, slot_day, ordinal, started_at, "
+            "retry_number) VALUES (?, '2000-01-01', ?, ?, 0)",
+            (user_id, index, (datetime.now(UTC) - timedelta(hours=index + 1)).isoformat()),
+        ).lastrowid
+        store.conn.execute(
+            "INSERT INTO monitoring_outcomes (batch_id, user_id, reservation_id, revision, "
+            "disposition) SELECT ?, user_id, account_reservation_id, snapshot_revision, "
+            "'unverifiable' FROM account_reservations WHERE user_id = ?",
+            (batch, user_id),
+        )
 
 
 def _stalled_slot(
@@ -1986,6 +2002,7 @@ def _stalled_slot(
             "UPDATE account_reservations SET first_observed_at = ? WHERE user_id = ?",
             ((datetime.now(UTC) - timedelta(days=3)).isoformat(), user_id),
         )
+        _failed_batches(store, user_id)
         store.conn.commit()
     coordinator._run_scheduled_user_locked = MethodType(  # type: ignore[method-assign]  # noqa: SLF001
         lambda _self, _store, _user: None, coordinator,
@@ -2033,7 +2050,7 @@ def test_stall_notice_once_then_recovery_then_a_new_notice(
     restarted._report_monitoring_stalls(_user_id)  # noqa: SLF001
     restarted._report_monitoring_stalls(_user_id)  # noqa: SLF001
     assert len(sent) == 2
-    assert "being checked again" in sent[1][0]
+    assert "checks work again" in sent[1][0]
 
     with SqliteStore(tmp_path / "booksaver.db") as store:
         store.conn.execute("UPDATE check_history SET checked_at = ?", (
@@ -2075,7 +2092,7 @@ def test_a_never_monitored_reservation_with_unknown_terms_stalls_then_recovers(
     assert len(sent) == 1  # still waiting for a conclusive result
     _conclusive(tmp_path, booking_id)
     coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
-    assert [subject.split()[-1] for subject, _body in sent] == ["checked", "again"]
+    assert len(sent) == 2 and "checks work again" in sent[1][0]
     with SqliteStore(tmp_path / "booksaver.db") as store:
         assert store.conn.execute(
             "SELECT COUNT(*) FROM monitoring_stall_notices"
@@ -2385,7 +2402,7 @@ def test_the_owner_hears_of_an_invited_users_stall_and_recovery_once_each(
     coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
     coordinator._report_monitoring_stalls(user_id)  # noqa: SLF001
     assert [chat for chat, _s, _b in sent] == ["101", str(OWNER_CHAT), "101", str(OWNER_CHAT)]
-    assert "being checked again" in sent[3][1]
+    assert "checks work again" in sent[3][1]
 
     # Content-free: the owner never sees the property, booking or Telegram identity.
     for chat, owner_subject, owner_body in sent[1::2]:

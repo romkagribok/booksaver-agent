@@ -19,7 +19,7 @@ import time
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Protocol
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -44,6 +44,7 @@ from booksaver.domain.price_comparison import (
     JevUsage,
     jev_cost_nano_usd,
 )
+from booksaver.domain.value_objects import Occupancy
 from booksaver.infrastructure.browser.browser_use_runtime import (
     BrowserUseActionGuard,
     BrowserUseRuntimeFailure,
@@ -53,6 +54,8 @@ from booksaver.infrastructure.browser.browser_use_runtime import (
     same_tab_click_destination,
 )
 from booksaver.infrastructure.browser.jev_page_snapshot import (
+    MAX_LINE_CHARS,
+    MAX_LINES,
     OFFER_SNAPSHOT_JS,
     OfferPageSnapshot,
     RoomSnapshot,
@@ -135,6 +138,21 @@ _NOT_A_TOTAL = re.compile(
     r"per guest)\b|%",
     re.IGNORECASE,
 )
+# Charges a rate leaves out, e.g. "Not included:" then
+# "12 % VAT, € 2 City tax per person per night." The full stop shows the list is complete.
+_EXCLUDED_LABEL = re.compile(r"^not included\s*:\s*", re.IGNORECASE)
+# Only charges known to be unconditional; a new name stays unverified until it is added here.
+_PERCENT_CHARGE = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)\s?%\s+(?:VAT|tax)", re.IGNORECASE)
+_FIXED_CHARGE = re.compile(
+    r"(?P<money>\D{1,4}\d+(?:\.\d{1,2})?)\s+(?:city tax|tourism fee|resort fee|cleaning fee)\s"
+    r"per (?P<unit>person per night|night|stay)",
+    re.IGNORECASE,
+)
+# Another card line that may state one more charge, so the statement may be incomplete.
+_OTHER_CHARGE = re.compile(
+    r"%(?!.*\b(?:off|discount)\b)|\b(?:vat|tax(?:es)?|levy|fees?|(?:sur)?charges?)\b", re.IGNORECASE
+)
+_DISCOUNT_NOTE_END = "price before taxes and charges"  # Genius note on live cards, not a charge.
 _DEADLINE_CONTINUATION = re.compile(r"^(?:before|until|by|up to)\b", re.IGNORECASE)
 
 
@@ -549,6 +567,58 @@ def _ground_total(
     return amount, "ok"
 
 
+def _add_excluded_charges(
+    total: ParsedMoney, room: RoomSnapshot, rate: tuple[str, ...], *, nights: int,
+    occupancy: Occupancy,
+) -> ParsedMoney | None:
+    """The whole-stay price plus every charge the card leaves out, or None unless all are exact.
+
+    Any wording, currency or multiplication that is not certain fails closed (ADR-076).
+    """
+
+    lines = (*room.lines, *rate)  # Every observed line, not the excerpt Jev is shown.
+    if max(len(room.lines), len(rate)) >= MAX_LINES or max(map(len, lines)) >= MAX_LINE_CHARS:
+        return None  # The snapshot may have cut a charge off.
+    stated: set[str] = set()
+    for index, line in enumerate(lines):
+        label = _EXCLUDED_LABEL.match(line)
+        if label is not None:
+            following = lines[index + 1] if index + 1 < len(lines) else ""
+            stated.add(line[label.end() :] or following)
+    if len(stated) != 1 or occupancy.rooms != 1:
+        return None
+    text = stated.pop()
+    if not text.endswith("."):
+        return None
+    if any(
+        _OTHER_CHARGE.search(line.removesuffix(_DISCOUNT_NOTE_END))
+        for line in lines
+        if line != text and not _EXCLUDED_LABEL.match(line)
+    ):
+        return None  # A charge outside the statement: it may continue in another text node.
+    percent = Decimal(0)
+    fixed = Decimal(0)
+    for charge in re.split(r",\s+", text.removesuffix(".")):
+        if match := _PERCENT_CHARGE.fullmatch(charge):
+            if percent:
+                return None  # Two percentages may compound; the card does not say.
+            percent = Decimal(match.group(1))
+        elif match := _FIXED_CHARGE.fullmatch(charge):
+            money = parse_money(match.group("money"), total.currency)
+            if money is None or money.currency != total.currency:
+                return None
+            unit = match.group("unit").casefold()
+            if unit == "person per night" and occupancy.children:
+                return None  # Children are often exempt; the card does not say.
+            fixed += money.amount * {
+                "person per night": occupancy.adults * nights, "night": nights, "stay": 1,
+            }[unit]
+        else:
+            return None
+    amount = total.amount * (1 + percent / 100) + fixed
+    return ParsedMoney(amount.quantize(Decimal("0.01"), ROUND_HALF_UP), total.currency)
+
+
 def ground_rate(
     result: SystemOneResult,
     room: RoomSnapshot,
@@ -557,6 +627,7 @@ def ground_rate(
     *,
     expected_currency: str,
     nights: int,
+    occupancy: Occupancy | None = None,
 ) -> _RateEvidence:
     """Accept a Jev choice only where the chosen observed text independently supports it."""
 
@@ -594,6 +665,13 @@ def ground_rate(
         all_in = "explicit" if taxes_named and _sure(result, "taxes") else "conflicting"
     else:
         all_in = "unknown"
+        if (
+            total is not None and occupancy is not None and taxes_named
+            and _sure(result, "taxes") == "excluded"
+        ):
+            taxed = _add_excluded_charges(total, room, rate, nights=nights, occupancy=occupancy)
+            if taxed is not None:
+                total, all_in = taxed, "explicit"
 
     meal = _sure(result, "meal")
     meal_named = _names_line(result.choice("meal_line").choice, "l", len(rate))
@@ -1242,7 +1320,8 @@ class LocalJevPriceRuntime:
         unpriced: dict[str, int] = {}
         for (room_label, room, rate, prices), answer in zip(rate_jobs, rate_answers, strict=True):
             evidence = ground_rate(
-                answer, room, rate, prices, expected_currency=query.currency, nights=nights
+                answer, room, rate, prices, expected_currency=query.currency, nights=nights,
+                occupancy=query.occupancy,
             )
             if evidence.total is None:
                 unpriced[evidence.total_reason] = unpriced.get(evidence.total_reason, 0) + 1

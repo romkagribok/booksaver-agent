@@ -148,7 +148,7 @@ AgenticInventoryExecutorFactory = Callable[[InMemorySessionLeaseBroker], Invento
 
 @dataclass(slots=True)
 class AgenticBrowserJobContext:
-    """One hard allowance shared by inventory and price inside a coordinator job."""
+    """One coordinator job: shared spend, with fresh actions and time per price check (ADR-076)."""
 
     local_user_id: int
     job_kind: BrowserJobKind
@@ -163,9 +163,13 @@ class AgenticBrowserJobContext:
     batch: MonitoringBatch | None = None
 
     def start_phase(self, *, now: datetime | None = None, inventory: bool = False) -> None:
-        """Freeze one capability's time cap inside the unchanged operation allowance."""
+        """Freeze one capability's time cap; a price check also gets its own full allowance."""
         current = now or datetime.now(UTC)
         cap = MAX_INVENTORY_SECONDS if inventory else MAX_EXECUTOR_SECONDS
+        if not inventory:
+            self.total_actions = self.computer_actions = 0
+            self.inventory_allowance = False
+            self.deadline = max(self.deadline, current + timedelta(seconds=cap))
         self.phase_deadline = min(self.deadline, current + timedelta(seconds=cap))
 
     def remaining_limits(
@@ -173,7 +177,7 @@ class AgenticBrowserJobContext:
     ) -> ExecutionLimits | None:
         current = now or datetime.now(UTC)
         if self.phase_deadline is None:
-            self.start_phase(now=current)
+            self.start_phase(now=current, inventory=inventory)
         assert self.phase_deadline is not None
         deadline = min(self.deadline, self.phase_deadline)
         remaining_seconds = min(
