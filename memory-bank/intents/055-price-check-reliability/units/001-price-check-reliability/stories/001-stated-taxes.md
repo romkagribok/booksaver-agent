@@ -17,5 +17,6 @@ As a traveler, I want a price shown without tax compared as what I would really 
 ## Acceptance criteria
 
 - [ ] One stated percentage and fixed charges per person per night, per night or per stay are added to the whole-stay price.
+- [ ] A charge line outside the statement, or a condition such as "may apply", leaves the rate unverified.
 - [ ] An unknown wording, another currency, a second percentage, several rooms, or children with a per-person charge leaves the rate unverified.
 - [ ] A live replay verifies prices for the four hotels that never had one.

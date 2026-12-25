@@ -8,12 +8,12 @@ created: "2026-12-25T02:35:03Z"
 
 ## Summary
 
-- **Tests**: full suite passes (3,022 passed, one Linux-only test skipped); Ruff and mypy clean
+- **Tests**: full suite passes (3,031 passed, one Linux-only test skipped); Ruff and mypy clean
 - **Live**: one complete scheduled batch for the affected account on cloned state, candidate image
 
 ## Test files
 
-- [x] `tests/unit/browser/test_jev_price_executor.py` - six exact tax sums, eight unclear statements, guests, rooms, confidence
+- [x] `tests/unit/browser/test_jev_price_executor.py` - seven exact tax sums, sixteen unclear statements, guests, rooms, confidence
 - [x] `tests/unit/daemon/test_inventory_job_limits.py` - the seventh booking gets a full allowance; spend never resets
 - [x] `tests/integration/test_grouped_confirmation_dom.py` - the current cancelled rental page in Chromium
 - [x] `tests/unit/test_monitoring_stall.py`, `tests/integration/test_monitoring_recovery.py` - one-off failures stay silent, no availability never alerts, wording

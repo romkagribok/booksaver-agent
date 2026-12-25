@@ -23,7 +23,7 @@ The page served the home server as a visitor from the United States.
 
 1. A price counts as all-in when the card states it is, or when the card lists every excluded
    charge and code can calculate each one exactly. Jev only says that charges are excluded and
-   where; it never supplies a number. At most one percentage, applied to the shown price, plus
+   where; it never supplies a number. At most one VAT or tax percentage, applied to the shown price, plus
    fixed charges in the booked currency per person per night, per night or per stay. Everything
    else fails closed, including several rooms and per-person charges with children.
 2. Each price check starts with its own 15 actions and 180 seconds. The batch keeps one spending

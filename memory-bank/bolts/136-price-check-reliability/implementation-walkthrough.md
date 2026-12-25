@@ -15,6 +15,7 @@ browser allowance, a cancelled rental is recognised again, and alerts wait for a
 
 - [x] `infrastructure/browser/jev_price_executor.py` - `_add_excluded_charges` reads the single
   "Not included:" list and adds one percentage and fixed charges; anything else fails closed.
+  Only known charge names count, and another charge line anywhere on the card rejects it.
 - [x] `daemon/check_coordinator.py` - a price phase resets actions and time, never spend.
 - [x] `infrastructure/browser/grouped_inventory_reader.py` - the heading "Your cancelled booking
   details" qualifies on `cars.booking.com`; the parser's status, sentence and identity checks stay.

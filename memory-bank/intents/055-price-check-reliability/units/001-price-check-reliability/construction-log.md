@@ -2,7 +2,7 @@
 unit: 001-price-check-reliability
 intent: 055-price-check-reliability
 created: "2026-12-25T02:18:24Z"
-last_updated: "2026-12-25T02:38:48Z"
+last_updated: "2026-12-25T02:49:11Z"
 ---
 
 # Construction log
@@ -10,3 +10,4 @@ last_updated: "2026-12-25T02:38:48Z"
 - 2026-12-25T02:18:24Z — Bolt 136 started and planned. Stage checkpoints skipped under the owner's standing waiver of 2026-11-09 and the go-ahead of 2026-12-24.
 - 2026-12-25T02:33:04Z — Implementation complete; Ruff, mypy and the full suite pass. Test stage started with a live batch replay on cloned state.
 - 2026-12-25T02:38:48Z — Test stage evidence recorded: full suite, Ruff, mypy, validators, and live replays for all three accounts. Next: Codex review, merge, release.
+- 2026-12-25T02:49:11Z — Codex review of PR #164 found two gaps in the tax statement check: charges in a following text node, and conditional or partial percentages. Both now fail closed, and fixed charges use known names too. Checked first against the lines on 124 live cards.

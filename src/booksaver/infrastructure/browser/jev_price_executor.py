@@ -139,12 +139,18 @@ _NOT_A_TOTAL = re.compile(
 # Charges a rate leaves out, e.g. "Not included:" then
 # "12 % VAT, € 2 City tax per person per night." The full stop shows the list is complete.
 _EXCLUDED_LABEL = re.compile(r"^not included\s*:\s*", re.IGNORECASE)
-_PERCENT_CHARGE = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)\s?%\s+[^\W\d][^\d%]*")
+# Only charges known to be unconditional; a new name stays unverified until it is added here.
+_PERCENT_CHARGE = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)\s?%\s+(?:VAT|tax)", re.IGNORECASE)
 _FIXED_CHARGE = re.compile(
-    r"(?P<money>\D{1,4}\d+(?:\.\d{1,2})?)\s+[^\W\d][^\d%]*?\s"
+    r"(?P<money>\D{1,4}\d+(?:\.\d{1,2})?)\s+(?:city tax|tourism fee|resort fee|cleaning fee)\s"
     r"per (?P<unit>person per night|night|stay)",
     re.IGNORECASE,
 )
+# Another card line that may state one more charge, so the statement may be incomplete.
+_OTHER_CHARGE = re.compile(
+    r"%(?!.*\b(?:off|discount)\b)|\b(?:vat|tax(?:es)?|levy|fees?|(?:sur)?charges?)\b", re.IGNORECASE
+)
+_DISCOUNT_NOTE_END = "price before taxes and charges"  # Genius note on live cards, not a charge.
 _DEADLINE_CONTINUATION = re.compile(r"^(?:before|until|by|up to)\b", re.IGNORECASE)
 
 
@@ -578,6 +584,12 @@ def _add_excluded_charges(
     text = stated.pop()
     if not text.endswith("."):
         return None
+    if any(
+        _OTHER_CHARGE.search(line.removesuffix(_DISCOUNT_NOTE_END))
+        for line in lines
+        if line != text and not _EXCLUDED_LABEL.match(line)
+    ):
+        return None  # A charge outside the statement: it may continue in another text node.
     percent = Decimal(0)
     fixed = Decimal(0)
     for charge in re.split(r",\s+", text.removesuffix(".")):

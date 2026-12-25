@@ -284,6 +284,8 @@ def _taxed(
         (("Not included:", "12 % VAT, € 2 City tax per person per night."), 3, 1, "118.00"),
         (("Not included:", "€ 3.50 City tax per night."), 2, 2, "107.00"),
         (("Not included:", "9.5 % TAX, € 30 Resort fee per stay."), 4, 2, "139.50"),
+        (("10% Genius discount applied to the price before taxes and charges",
+          "Not included:", "12 % VAT."), 1, 2, "112.00"),
     ],
 )
 def test_stated_excluded_taxes_are_added_exactly(
@@ -305,6 +307,14 @@ def test_stated_excluded_taxes_are_added_exactly(
         ("Not included:", "12 % VAT, € 2 City tax per person."),
         ("Not included:", "12 % VAT, € 2 City tax per person per night, for adults only."),
         ("Not included:", "12 % VAT.", "Not included:", "9 % VAT."),
+        ("Not included:", "12 % VAT.", "€ 2 City tax per person per night."),
+        ("Not included: 12 % VAT.", "Local", "Extra charges may apply"),
+        ("Not included:", "12 % VAT.", "5 % Heritage contribution."),
+        ("Not included:", "12 % VAT (may apply)."),
+        ("Not included:", "12 % VAT on the service charge."),
+        ("Not included:", "12 % Service charge."),
+        ("Not included:", "€ 2 City tax (may apply) per night."),
+        ("Not included:", "€ 30 Optional parking per stay."),
     ],
 )
 def test_an_uncertain_tax_statement_stays_unverified(exclusion: tuple[str, ...]) -> None:
