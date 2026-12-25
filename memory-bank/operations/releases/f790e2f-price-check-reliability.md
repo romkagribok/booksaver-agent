@@ -1,8 +1,9 @@
 ---
 intent: 055-price-check-reliability
 bolts: [136-price-check-reliability]
-status: deployed-awaiting-read-back
+status: deployed-verified
 created: "2026-12-25T03:24:41Z"
+verified: "2026-12-25T20:20:23Z"
 ---
 
 # Price check reliability on the home server
@@ -39,13 +40,19 @@ alert needs 24 hours and three failed batches. No schema, configuration or Compo
 
 ## Production read-back
 
-Three scheduled batches for the affected account must each end with every booking verified or
-with a conclusive no availability. Planned: 2026-12-25 05:53, 15:31 and 19:57.
+Three scheduled batches for the affected account had to each end with every booking verified or
+with a conclusive no availability.
 
 | Batch | Sync | Verified | No availability | Failed | Open notices |
 |---|---|---|---|---|---|
 | 2026-12-25 05:53:36 to 06:00:49 | complete | 6 | 1 | 0 (cancelled rental retired) | 0, all seven closed |
 | 2026-12-25 15:31:10 to 15:38:56 | complete | 6 | 1 | 0 | 0 |
+| 2026-12-25 19:57:02 to 20:04:26 | complete | 6 | 1 | 0 | 0 |
+
+All three passed: 21 results for active bookings and no failure. The second batch recorded and
+sent one saving. The daemon stayed healthy on the release image and left no browser behind.
+The only logged errors were brief network drops while polling Telegram, none during these batches.
+A browser left behind by a timed-out check is a known older fault and is not fixed here.
 
 ## Rollback
 
