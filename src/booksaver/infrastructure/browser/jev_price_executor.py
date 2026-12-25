@@ -54,6 +54,8 @@ from booksaver.infrastructure.browser.browser_use_runtime import (
     same_tab_click_destination,
 )
 from booksaver.infrastructure.browser.jev_page_snapshot import (
+    MAX_LINE_CHARS,
+    MAX_LINES,
     OFFER_SNAPSHOT_JS,
     OfferPageSnapshot,
     RoomSnapshot,
@@ -566,13 +568,17 @@ def _ground_total(
 
 
 def _add_excluded_charges(
-    total: ParsedMoney, lines: tuple[str, ...], *, nights: int, occupancy: Occupancy
+    total: ParsedMoney, room: RoomSnapshot, rate: tuple[str, ...], *, nights: int,
+    occupancy: Occupancy,
 ) -> ParsedMoney | None:
     """The whole-stay price plus every charge the card leaves out, or None unless all are exact.
 
     Any wording, currency or multiplication that is not certain fails closed (ADR-076).
     """
 
+    lines = (*room.lines, *rate)  # Every observed line, not the excerpt Jev is shown.
+    if max(len(room.lines), len(rate)) >= MAX_LINES or max(map(len, lines)) >= MAX_LINE_CHARS:
+        return None  # The snapshot may have cut a charge off.
     stated: set[str] = set()
     for index, line in enumerate(lines):
         label = _EXCLUDED_LABEL.match(line)
@@ -663,7 +669,7 @@ def ground_rate(
             total is not None and occupancy is not None and taxes_named
             and _sure(result, "taxes") == "excluded"
         ):
-            taxed = _add_excluded_charges(total, card_lines, nights=nights, occupancy=occupancy)
+            taxed = _add_excluded_charges(total, room, rate, nights=nights, occupancy=occupancy)
             if taxed is not None:
                 total, all_in = taxed, "explicit"
 

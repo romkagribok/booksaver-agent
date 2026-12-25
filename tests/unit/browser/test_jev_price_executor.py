@@ -253,10 +253,11 @@ def test_taxes_excluded_text_keeps_offers_out_of_all_in_comparison() -> None:
 def _taxed(
     exclusion: tuple[str, ...], *, nights: int = 1, occupancy: Occupancy | None = None,
     taxes: str = "excluded", confidence: float = 1.0, named: bool = True, currency: str = "EUR",
+    before: tuple[str, ...] = (), after: tuple[str, ...] = (),
 ) -> Any:
     # A live card layout seen on 2026-12-25: the taxes left out are listed on the room card.
-    rate = ("Flexible", "Free cancellation", "Price € 100", "Reserve")
-    room = RoomSnapshot(("Standard Twin Room", "Free Wifi", *exclusion), (rate,))
+    rate = ("Flexible", "Free cancellation", "Price € 100", "Reserve", *after)
+    room = RoomSnapshot(("Standard Twin Room", *before, "Free Wifi", *exclusion), (rate,))
     _state, questions, prices = rate_questions("Standard Twin Room", room, rate, nights=nights)
     options = questions["taxes_line"]["criteria"]
     line = _option(options, lambda v: v == "Not included:" or "%" in v) if named else "none"
@@ -321,6 +322,19 @@ def test_an_uncertain_tax_statement_stays_unverified(exclusion: tuple[str, ...])
     evidence = _taxed(exclusion)
     assert evidence.all_in == "unknown"
     assert evidence.total.amount == Decimal("100")
+
+
+def test_the_whole_observed_card_must_be_free_of_other_charges() -> None:
+    vat, city = ("Not included:", "12 % VAT."), "€ 2 City tax per person per night."
+    filler = tuple(f"Amenity {index}" for index in range(24))
+    assert _taxed(vat, before=filler, after=filler).all_in == "explicit"
+    # Beyond the excerpt Jev is shown, at either end.
+    assert _taxed(vat, before=(city, *filler)).all_in == "unknown"
+    assert _taxed(vat, before=filler, after=(*filler, city)).all_in == "unknown"
+    # At a snapshot limit, more text may have been cut off.
+    assert _taxed(vat, after=(*filler, "One", "Two")).all_in == "unknown"
+    assert _taxed(vat, before=(*filler, "One", "Two")).all_in == "unknown"
+    assert _taxed(vat, after=("x" * 200,)).all_in == "unknown"
 
 
 def test_taxes_are_added_only_for_one_room_known_guests_and_a_sure_named_answer() -> None:

@@ -8,7 +8,7 @@ created: "2026-12-25T02:35:03Z"
 
 ## Summary
 
-- **Tests**: full suite passes (3,031 passed, one Linux-only test skipped); Ruff and mypy clean
+- **Tests**: full suite passes (3,032 passed, one Linux-only test skipped); Ruff and mypy clean
 - **Live**: one complete scheduled batch for the affected account on cloned state, candidate image
 
 ## Test files
