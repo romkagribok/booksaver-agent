@@ -45,6 +45,7 @@ with a conclusive no availability. Planned: 2026-12-25 05:53, 15:31 and 19:57.
 | Batch | Sync | Verified | No availability | Failed | Open notices |
 |---|---|---|---|---|---|
 | 2026-12-25 05:53:36 to 06:00:49 | complete | 6 | 1 | 0 (cancelled rental retired) | 0, all seven closed |
+| 2026-12-25 15:31:10 to 15:38:56 | complete | 6 | 1 | 0 | 0 |
 
 ## Rollback
 
