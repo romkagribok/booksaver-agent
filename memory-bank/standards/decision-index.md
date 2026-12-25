@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-12-21T01:39:33Z
-total_decisions: 73
+last_updated: 2026-12-25T02:18:24Z
+total_decisions: 74
 ---
 
 # Decision Index
@@ -17,6 +17,14 @@ Use this to find relevant prior decisions when working on related features.
 ---
 
 ## Decisions
+
+### ADR-076: Add stated taxes and give each price check its own allowance
+- **Status**: accepted
+- **Date**: 2026-12-25T02:18:24Z
+- **Bolt**: 136-price-check-reliability
+- **Path**: `bolts/136-price-check-reliability/adr-076-stated-taxes-and-own-allowance.md`
+- **Summary**: A rate that lists every excluded charge counts as all-in once code adds them exactly; anything unclear stays unverified. Each price check gets its own 15 actions and 180 seconds while spend stays shared per batch.
+- **Read when**: Changing how taxes, all-in totals or per-batch browser limits work.
 
 ### ADR-075: Preserve evidence and bound monitoring retries
 - **Status**: accepted

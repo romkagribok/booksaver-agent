@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
+from functools import partial
 
 import pytest
 from playwright.sync_api import Page, sync_playwright
 
+from booksaver.infrastructure.browser.car_reservation_facts import parse_car_reservation
 from booksaver.infrastructure.browser.grouped_inventory_reader import _READ
 
 HOTEL = 'https://www.booking.com/hotel/lt/synthetic.en-us.html'
@@ -117,6 +120,37 @@ def test_cancellation_status_must_be_a_unique_rendered_heading(page: Page):
     assert json.loads(page.evaluate(_READ))['cancelledHeader']
     page.set_content('<h1>Your booking is cancelled</h1><h2>Your stay is confirmed</h2>')
     assert not json.loads(page.evaluate(_READ))['cancelledHeader']
+
+
+def _serve(body: str, route) -> None:
+    route.fulfill(content_type="text/html", body=body)
+
+
+def test_current_cancelled_rental_page_is_recognised_only_on_the_car_host(page: Page):
+    # Live layout, 2026-12-25: the cancellation sentence is plain text, not a heading.
+    cancelled = """<p>Cancelled</p><h1>Your car rental booking</h1>
+      <p>Your booking has been cancelled</p><h2>Booking number</h2><p>1234567890</p>
+      <h2>Find another car</h2><h2>Your cancelled booking details</h2>
+      <h2>Car price breakdown</h2>"""
+    confirmed = cancelled.replace("Your cancelled booking details", "Pick-up and drop-off")
+    for host, body, expected in [
+        ("cars.booking.com", cancelled, True), ("cars.booking.com", confirmed, False),
+        ("secure.booking.com", cancelled, False),
+    ]:
+        page.unroute_all()
+        page.route("**/*", partial(_serve, body))
+        page.goto(f"https://{host}/my-booking/123456")
+        snapshot = json.loads(page.evaluate(_READ))
+        assert snapshot["cancelledHeader"] is expected
+        if host == "cars.booking.com":
+            facts = parse_car_reservation(
+                snapshot["text"],
+                {"bookingUrl": f"https://{host}/my-booking/123456",
+                 "reservationStatus": "CANCELLED"},
+                url=f"https://{host}/my-booking/123456", observed_at=datetime.now(UTC),
+                cancelled_header=snapshot["cancelledHeader"],
+            )
+            assert (facts is not None and facts["lifecycle"] == "cancelled") is expected
 
 
 def active_cache_markup(*, token=None, extra_script=False, busy=False, extra_trips=0,

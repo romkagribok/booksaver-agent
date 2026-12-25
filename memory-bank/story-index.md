@@ -1144,3 +1144,14 @@ Give the root install the isolated login container and correct stale README and 
 | `US-333` | Account for every monitored reservation | Monitoring | Complete | `001-monitoring-recovery/stories/002-slot-coverage.md` |
 | `US-334` | Report genuine recovery | Monitoring | Complete | `001-monitoring-recovery/stories/003-stall-recovery.md` |
 | `US-335` | Retry transient failures within daily limits | Monitoring | Complete | `001-monitoring-recovery/stories/004-bounded-retries.md` |
+
+## 055-price-check-reliability
+
+### 001-price-check-reliability
+
+| Story | Title | Tag | Status | File |
+|---|---|---|---|---|
+| `US-336` | Compare prices shown without tax | Monitoring | In progress | `001-price-check-reliability/stories/001-stated-taxes.md` |
+| `US-337` | Give every booking its own allowance | Monitoring | In progress | `001-price-check-reliability/stories/002-own-allowance.md` |
+| `US-338` | Recognise a cancelled car rental | Inventory | In progress | `001-price-check-reliability/stories/003-cancelled-rental.md` |
+| `US-339` | Alert only on lasting problems | Monitoring | In progress | `001-price-check-reliability/stories/004-lasting-problems.md` |

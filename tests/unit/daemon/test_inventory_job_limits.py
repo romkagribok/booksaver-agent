@@ -65,8 +65,8 @@ def test_combined_operation_grants_fixed_phase_deadlines_with_shared_spend():
     price = job.remaining_limits(now=price_start)
     assert price.timeout_seconds == 180
     assert price.deadline == now + timedelta(seconds=320)
-    assert price.max_actions == 11
-    assert price.max_computer_use_actions == 4
+    assert price.max_actions == 15
+    assert price.max_computer_use_actions == 6
     assert price.max_job_cost == UsdAmount(750_000)
     assert job.job_id == "job"
     # Repeated allowance reads never slide an active phase deadline.
@@ -74,37 +74,29 @@ def test_combined_operation_grants_fixed_phase_deadlines_with_shared_spend():
     assert later.deadline == price.deadline
     assert later.timeout_seconds == 120
     assert job.remaining_limits(now=now + timedelta(seconds=320)) is None
-    # A later scheduled price phase gets only the fixed operation's remaining time.
-    job.consume(ExecutionUsage(total_actions=4, cost=UsdAmount(100_000)))
-    job.start_phase(now=now + timedelta(seconds=330))
-    final = job.remaining_limits(now=now + timedelta(seconds=330))
-    assert final.deadline == job.deadline
-    assert final.timeout_seconds == 30
-    assert final.max_actions == 7
-    assert final.max_job_cost == UsdAmount(650_000)
-    job.start_phase(now=now + timedelta(seconds=361))
-    assert job.remaining_limits(now=now + timedelta(seconds=361)) is None
 
 
-def test_starting_new_phase_does_not_reset_exhausted_actions_or_cost():
-    now = datetime.now(UTC)
-    for usage in (
-        ExecutionUsage(total_actions=40),
-        ExecutionUsage(total_actions=1, cost=UsdAmount(1_000_000)),
-    ):
-        job = context(now)
-        job.deadline = now + timedelta(seconds=360)
-        job.remaining_limits(now=now, inventory=True)
-        job.consume(usage)
-        job.start_phase(now=now + timedelta(seconds=100))
-        assert job.remaining_limits(now=now + timedelta(seconds=100)) is None
-
-
-def test_single_phase_operation_never_extends_past_original_180_seconds():
+def test_the_last_booking_of_a_batch_gets_the_same_allowance_as_the_first():
     now = datetime.now(UTC)
     job = context(now)
-    first = job.remaining_limits(now=now)
-    job.start_phase(now=now + timedelta(seconds=140))
-    second = job.remaining_limits(now=now + timedelta(seconds=140))
-    assert second.deadline == first.deadline == job.deadline
-    assert second.timeout_seconds == 40
+    job.deadline = now + timedelta(seconds=480)
+    job.start_phase(now=now, inventory=True)
+    job.remaining_limits(now=now, inventory=True)
+    job.consume(ExecutionUsage(total_actions=24, cost=UsdAmount(100_000)))
+    for index in range(7):
+        at = now + timedelta(seconds=300 + 170 * index)
+        job.start_phase(now=at)
+        limits = job.remaining_limits(now=at)
+        assert limits.max_actions == 15
+        assert limits.timeout_seconds == 180
+        assert limits.max_job_cost == UsdAmount(900_000 - 10_000 * index)
+        job.consume(ExecutionUsage(total_actions=15, cost=UsdAmount(10_000)))
+
+
+def test_a_new_price_check_never_resets_spent_money():
+    now = datetime.now(UTC)
+    job = context(now)
+    job.remaining_limits(now=now, inventory=True)
+    job.consume(ExecutionUsage(total_actions=1, cost=UsdAmount(1_000_000)))
+    job.start_phase(now=now + timedelta(seconds=100))
+    assert job.remaining_limits(now=now + timedelta(seconds=100)) is None

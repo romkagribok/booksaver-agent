@@ -67,7 +67,12 @@ _READ = """(() => {
  const cancellation = location.hostname === 'cars.booking.com'
    ? /^Your (?:booking|reservation|car rental(?: booking)?) (?:is|has been) cancel(?:led|ed)[.!]?$/i
    : /^Your (?:stay|booking|reservation) (?:is|has been) cancel(?:led|ed)[.!]?$/i;
- const cancelledHeaders = headings.filter(e => cancellation.test(e.textContent.trim()));
+ // The current rental page says "Your booking has been cancelled" outside any heading; the
+ // parser still requires that sentence and Booking.com's own cancelled status.
+ const cancelledCar = e => location.hostname === 'cars.booking.com' &&
+   /^Your cancel(?:led|ed) booking details$/i.test(e.textContent.trim());
+ const cancelledHeaders = headings.filter(e =>
+   cancellation.test(e.textContent.trim()) || cancelledCar(e));
  const cancelledHeader = cancelledHeaders.length === 1 && !confirmed;
  const follows = (left, right) => Boolean(left.compareDocumentPosition(right) &
                                         Node.DOCUMENT_POSITION_FOLLOWING);

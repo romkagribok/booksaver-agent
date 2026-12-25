@@ -26,6 +26,7 @@ def _reservation(**facts: object) -> MonitoredReservation:
         "first_observed_at": NOW - timedelta(days=30),
         "last_conclusive_at": NOW - timedelta(hours=25),
         "latest_sync_failed": False,
+        "failed_attempts": 3,
     }
     return MonitoredReservation(**{**values, **facts})  # type: ignore[arg-type]
 
@@ -35,6 +36,23 @@ def test_stalls_only_after_24_hours_without_a_conclusive_result() -> None:
     assert stall_reason(
         _reservation(last_conclusive_at=NOW - timedelta(hours=24)), NOW,
     ) is StallReason.CHECKS_FAILING
+
+
+@pytest.mark.parametrize("sync_failed", [False, True])
+def test_one_off_failures_never_alert_however_old_the_last_result(sync_failed: bool) -> None:
+    for attempts in (0, 1, 2):
+        assert stall_reason(_reservation(
+            last_conclusive_at=NOW - timedelta(days=9), failed_attempts=attempts,
+            latest_sync_failed=sync_failed,
+        ), NOW) is None
+
+
+def test_only_unchecked_reservations_are_called_unchecked() -> None:
+    checked = {StallReason.UNVERIFIABLE, StallReason.CHECKS_FAILING}
+    for reason in StallReason:
+        for subject in (stall_message(_reservation(), reason)[0],
+                        owner_stall_message("@dad", reason)[0]):
+            assert ("isn't being checked" in subject) is (reason not in checked)
 
 
 def test_a_new_reservation_gets_a_day_before_it_can_stall() -> None:
@@ -118,13 +136,13 @@ def test_a_car_held_for_unreadable_details_stalls_and_says_so() -> None:
 @pytest.mark.parametrize("reason", list(StallReason))
 def test_owner_stall_message_names_the_user_and_cause_only(reason: StallReason) -> None:
     subject, body = owner_stall_message("@dad", reason)
-    assert subject == "BookSaver: @dad has a reservation that isn't being checked"
+    assert subject.startswith("BookSaver: @dad has a reservation ")
     assert body.startswith("One of @dad's reservations has had no verified price for over 24 hours")
 
 
 def test_owner_recovery_message_names_the_user() -> None:
     assert owner_recovery_message("User #4 (no @username)") == (
-        "BookSaver: User #4 (no @username)'s reservation is being checked again",
+        "BookSaver: checks work again for User #4 (no @username)'s reservation",
         "A stalled reservation for User #4 (no @username) has a verified price again. "
         "They were told.",
     )

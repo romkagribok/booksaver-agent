@@ -48,7 +48,14 @@ class SqliteMonitoringStallRepository:
                    (SELECT MAX(old.checked_at) FROM check_history old
                      WHERE old.booking_id=r.monitoring_booking_id
                        AND old.reservation_revision IS NULL
-                       AND (old.outcome='success' OR old.failure_code='no_equivalent_offer'))
+                       AND (old.outcome='success' OR old.failure_code='no_equivalent_offer')),
+                   (SELECT COUNT(*) FROM monitoring_outcomes o
+                     JOIN monitoring_batches m ON m.id=o.batch_id
+                     WHERE o.user_id=r.user_id AND o.reservation_id=r.account_reservation_id
+                       AND o.revision=r.snapshot_revision
+                       AND m.started_at > COALESCE(h.checked_at, '')
+                       AND o.disposition IN ('unseen','held','unverifiable','limited','failed',
+                                             'interrupted'))
             FROM account_reservations r
             LEFT JOIN check_history h ON h.id=(
                 SELECT c.id FROM check_history c
@@ -81,6 +88,7 @@ class SqliteMonitoringStallRepository:
                 first_observed_at=datetime.fromisoformat(row[4]),
                 last_conclusive_at=datetime.fromisoformat(row[6]) if row[6] else None,
                 latest_sync_failed=_sync_blocks_checks(sync, row[5]),
+                failed_attempts=row[11],
                 negative=FailureCode(row[8]) if row[8] else None,
                 latest_failure=FailureCode(row[9]) if row[9] else None,
                 # Preserve the existing countdown across migration, never infer recovery.

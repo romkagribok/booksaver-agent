@@ -250,6 +250,78 @@ def test_taxes_excluded_text_keeps_offers_out_of_all_in_comparison() -> None:
     assert {offer.all_in for offer in observation.offers} == {AllInEvidence.UNKNOWN}
 
 
+def _taxed(
+    exclusion: tuple[str, ...], *, nights: int = 1, occupancy: Occupancy | None = None,
+    taxes: str = "excluded", confidence: float = 1.0, named: bool = True, currency: str = "EUR",
+) -> Any:
+    # A live card layout seen on 2026-12-25: the taxes left out are listed on the room card.
+    rate = ("Flexible", "Free cancellation", "Price € 100", "Reserve")
+    room = RoomSnapshot(("Standard Twin Room", "Free Wifi", *exclusion), (rate,))
+    _state, questions, prices = rate_questions("Standard Twin Room", room, rate, nights=nights)
+    options = questions["taxes_line"]["criteria"]
+    line = _option(options, lambda v: v == "Not included:" or "%" in v) if named else "none"
+    answers = {
+        "total": _choice(questions["total"]["criteria"],  # type: ignore[arg-type]
+                         _option(prices, lambda v: v.startswith("Price"))),
+        "refund": _choice(questions["refund"]["criteria"], "free_cancellation"),  # type: ignore[arg-type]
+        "refund_line": _choice(questions["refund_line"]["criteria"], "l1"),  # type: ignore[arg-type]
+        **_terms(questions, taxes_line=line),
+        "taxes": replace(_choice(questions["taxes"]["criteria"], taxes),  # type: ignore[arg-type]
+                         confidence=confidence),
+    }
+    return ground_rate(
+        SystemOneResult("jev-1.13.0", answers, 10, 0), room, rate, prices,
+        expected_currency=currency, nights=nights, occupancy=occupancy or Occupancy(adults=2),
+    )
+
+
+@pytest.mark.parametrize(
+    ("exclusion", "nights", "adults", "expected"),
+    [
+        (("Not included:", "12 % VAT."), 10, 2, "112.00"),
+        (("Not included: 12 % VAT.",), 1, 2, "112.00"),
+        (("Not included:", "12 % VAT, € 2 City tax per person per night."), 1, 2, "116.00"),
+        (("Not included:", "12 % VAT, € 2 City tax per person per night."), 3, 1, "118.00"),
+        (("Not included:", "€ 3.50 City tax per night."), 2, 2, "107.00"),
+        (("Not included:", "9.5 % TAX, € 30 Resort fee per stay."), 4, 2, "139.50"),
+    ],
+)
+def test_stated_excluded_taxes_are_added_exactly(
+    exclusion: tuple[str, ...], nights: int, adults: int, expected: str,
+) -> None:
+    evidence = _taxed(exclusion, nights=nights, occupancy=Occupancy(adults=adults))
+    assert evidence.all_in == "explicit"
+    assert evidence.total.amount == Decimal(expected)
+
+
+@pytest.mark.parametrize(
+    "exclusion",
+    [
+        ("Not included:", "12 % VAT"),  # No full stop: the list may be cut off.
+        ("Not included:", "12 % VAT, 5 % Service charge."),  # May compound.
+        ("Not included:", "12 % VAT, City tax."),
+        ("Not included:", "12 % VAT, $ 2 City tax per person per night."),
+        ("Not included:", "12 % VAT, US$2 City tax per person per night."),
+        ("Not included:", "12 % VAT, € 2 City tax per person."),
+        ("Not included:", "12 % VAT, € 2 City tax per person per night, for adults only."),
+        ("Not included:", "12 % VAT.", "Not included:", "9 % VAT."),
+    ],
+)
+def test_an_uncertain_tax_statement_stays_unverified(exclusion: tuple[str, ...]) -> None:
+    evidence = _taxed(exclusion)
+    assert evidence.all_in == "unknown"
+    assert evidence.total.amount == Decimal("100")
+
+
+def test_taxes_are_added_only_for_one_room_known_guests_and_a_sure_named_answer() -> None:
+    city = ("Not included:", "12 % VAT, € 2 City tax per person per night.")
+    assert _taxed(city, occupancy=Occupancy(adults=2, children=1)).all_in == "unknown"
+    assert _taxed(city, occupancy=Occupancy(adults=2, rooms=2)).all_in == "unknown"
+    assert _taxed(city, confidence=0.7).all_in == "unknown"
+    assert _taxed(city, named=False).all_in == "unknown"
+    assert _taxed(city, taxes="not_stated").all_in == "unknown"
+
+
 def test_per_night_choice_and_unsupported_refund_claim_are_not_grounded() -> None:
     room = RoomSnapshot(ROOM_LINES, (FLEXIBLE,))
     _state, questions, prices = rate_questions("Standard King Room", room, FLEXIBLE, nights=1)

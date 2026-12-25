@@ -10,6 +10,7 @@ from booksaver.domain.account_sync import EligibilityReason, EligibilityStatus
 from booksaver.domain.check_result import FailureCode
 
 STALL_AFTER = timedelta(hours=24)
+STALL_MIN_ATTEMPTS = 3  # One-off failures never alert, even after a pause in checking.
 
 # Reasons a change or an unreadable page can cause; every other reason is ineligible by design.
 _HOLD_REASONS = frozenset(
@@ -40,6 +41,7 @@ class MonitoredReservation:
     first_observed_at: datetime
     last_conclusive_at: datetime | None
     latest_sync_failed: bool
+    failed_attempts: int  # scheduled batches since the last conclusive result
     negative: FailureCode | None = None
     latest_failure: FailureCode | None = None
     legacy_at: datetime | None = None
@@ -61,7 +63,7 @@ def stall_reason(reservation: MonitoredReservation, now: datetime) -> StallReaso
         reservation.last_conclusive_at or reservation.first_observed_at,
         reservation.legacy_at or reservation.first_observed_at,
     )
-    if now - since < STALL_AFTER:
+    if now - since < STALL_AFTER or reservation.failed_attempts < STALL_MIN_ATTEMPTS:
         return None
     if reservation.latest_sync_failed:
         return StallReason.SYNC_FAILING
@@ -96,6 +98,10 @@ def _missing(reservation: MonitoredReservation) -> str:
     return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " or " + labels[-1]
 
 
+# Checks ran but gave no verified price; every other reason means no check ran.
+_CHECKED = frozenset({StallReason.CHECKS_FAILING, StallReason.UNVERIFIABLE})
+
+
 def stall_message(reservation: MonitoredReservation, reason: StallReason) -> tuple[str, str]:
     name = reservation.property_name
     cause = {
@@ -109,7 +115,8 @@ def stall_message(reservation: MonitoredReservation, reason: StallReason) -> tup
         StallReason.LIMITED: "The latest check reached a limit.",
     }[reason]
     return (
-        f"BookSaver: {name} isn't being checked",
+        f"BookSaver: can't confirm a price for {name}"
+        if reason in _CHECKED else f"BookSaver: {name} isn't being checked",
         f"{name} has had no verified price for over 24 hours. {cause} You may want to check "
         "Booking.com yourself. BookSaver keeps trying and will tell you when this recovers.",
     )
@@ -123,9 +130,9 @@ def recovery_message(reservation: MonitoredReservation) -> tuple[str, str]:
             if reservation.negative is FailureCode.NO_AVAILABILITY
             else "No matching offer was found."
         )
-        return f"BookSaver: {name} is being checked again", f"Checks resumed. {finding}"
+        return f"BookSaver: checks work again for {name}", f"Checks resumed. {finding}"
     return (
-        f"BookSaver: {name} is being checked again",
+        f"BookSaver: checks work again for {name}",
         f"Price checks for {name} are working again.",
     )
 
@@ -142,7 +149,8 @@ _OWNER_CAUSES = {
 def owner_stall_message(user_label: str, reason: StallReason) -> tuple[str, str]:
     """The owner's line about another user's stall; never names the property or booking."""
     return (
-        f"BookSaver: {user_label} has a reservation that isn't being checked",
+        f"BookSaver: {user_label} has a reservation "
+        + ("without a confirmed price" if reason in _CHECKED else "that isn't being checked"),
         f"One of {user_label}'s reservations has had no verified price for over 24 hours: "
         f"{_OWNER_CAUSES[reason]}. They were told. Check the daemon logs.",
     )
@@ -155,10 +163,10 @@ def owner_recovery_message(
 ) -> tuple[str, str]:
     if not verified:
         return (
-            f"BookSaver: {user_label}'s reservation is being checked again",
+            f"BookSaver: checks work again for {user_label}'s reservation",
             f"Checks resumed for {user_label} with no matching offer. They were told.",
         )
     return (
-        f"BookSaver: {user_label}'s reservation is being checked again",
+        f"BookSaver: checks work again for {user_label}'s reservation",
         f"A stalled reservation for {user_label} has a verified price again. They were told.",
     )
