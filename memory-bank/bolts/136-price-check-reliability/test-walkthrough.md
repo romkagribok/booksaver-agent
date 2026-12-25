@@ -43,7 +43,7 @@ The batch took 442 seconds. One calculated total came within
 ## Acceptance criteria validation
 
 - ✅ US-336, US-337, US-338 and US-339: unit, browser and live evidence above
-- ⏳ Production read-back of three scheduled batches is recorded in the release record
+- ✅ Production read-back: three scheduled batches with no failure, in the [release record](../../operations/releases/f790e2f-price-check-reliability.md)
 
 ## Notes
 

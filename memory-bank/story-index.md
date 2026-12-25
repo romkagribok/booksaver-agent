@@ -1151,7 +1151,7 @@ Give the root install the isolated login container and correct stale README and 
 
 | Story | Title | Tag | Status | File |
 |---|---|---|---|---|
-| `US-336` | Compare prices shown without tax | Monitoring | In progress | `001-price-check-reliability/stories/001-stated-taxes.md` |
-| `US-337` | Give every booking its own allowance | Monitoring | In progress | `001-price-check-reliability/stories/002-own-allowance.md` |
-| `US-338` | Recognise a cancelled car rental | Inventory | In progress | `001-price-check-reliability/stories/003-cancelled-rental.md` |
-| `US-339` | Alert only on lasting problems | Monitoring | In progress | `001-price-check-reliability/stories/004-lasting-problems.md` |
+| `US-336` | Compare prices shown without tax | Monitoring | Complete | `001-price-check-reliability/stories/001-stated-taxes.md` |
+| `US-337` | Give every booking its own allowance | Monitoring | Complete | `001-price-check-reliability/stories/002-own-allowance.md` |
+| `US-338` | Recognise a cancelled car rental | Inventory | Complete | `001-price-check-reliability/stories/003-cancelled-rental.md` |
+| `US-339` | Alert only on lasting problems | Monitoring | Complete | `001-price-check-reliability/stories/004-lasting-problems.md` |

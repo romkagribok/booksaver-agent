@@ -3,7 +3,7 @@ id: 136-price-check-reliability
 unit: 001-price-check-reliability
 intent: 055-price-check-reliability
 type: simple-construction-bolt
-status: in-progress
+status: complete
 stories:
   - 001-stated-taxes
   - 002-own-allowance
@@ -11,8 +11,8 @@ stories:
   - 004-lasting-problems
 created: "2026-12-25T02:18:24Z"
 started: "2026-12-25T02:18:24Z"
-completed: null
-current_stage: test
+completed: "2026-12-25T20:20:23Z"
+current_stage: null
 stages_completed:
   - name: plan
     completed: "2026-12-25T02:18:24Z"

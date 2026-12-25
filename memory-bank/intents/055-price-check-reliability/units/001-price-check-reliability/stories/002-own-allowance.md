@@ -2,10 +2,10 @@
 id: 002-own-allowance
 unit: 001-price-check-reliability
 intent: 055-price-check-reliability
-status: ready
+status: complete
 priority: must
 assigned_bolt: 136-price-check-reliability
-implemented: false
+implemented: true
 created: "2026-12-25T02:18:24Z"
 updated: "2026-12-25T02:18:24Z"
 ---
@@ -16,5 +16,5 @@ As a traveler with many reservations, I want the last one checked as well as the
 
 ## Acceptance criteria
 
-- [ ] Each price check starts with 15 actions and 180 seconds whatever ran before it.
-- [ ] The shared spending cap still stops the batch.
+- [x] Each price check starts with 15 actions and 180 seconds whatever ran before it.
+- [x] The shared spending cap still stops the batch.

@@ -2,7 +2,7 @@
 unit: 001-price-check-reliability
 intent: 055-price-check-reliability
 phase: construction
-status: in-progress
+status: complete
 unit_type: cli
 default_bolt_type: simple-construction-bolt
 created: "2026-12-25T02:18:24Z"
